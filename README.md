@@ -11,6 +11,10 @@ npm run dev
 
 Abra o endereço exibido pelo Vite. Para testar instalação e offline em produção: `npm run build && npm run preview`. Em hospedagem, use HTTPS e publique o conteúdo de `dist/` com fallback de SPA para `index.html`.
 
+## Publicar na Vercel
+
+O arquivo `vercel.json` configura instalação com `npm ci`, build com `npm run build` e publicação da pasta `dist/`. Importe o repositório `dutrafg/Contas-em-Dia` na Vercel; não são necessárias variáveis de ambiente. A cada atualização enviada à branch de produção, a Vercel cria uma nova implantação. O cache do Service Worker e do manifesto é revalidado para que novas versões do PWA sejam detectadas. Depois da primeira publicação, abra o endereço HTTPS da Vercel e instale o aplicativo por esse endereço.
+
 ## Dados e backup
 
 Os dados são gravados no `localStorage` a cada alteração. Em Chrome/Edge de computador, Ajustes permite vincular um arquivo JSON usando File System Access API. A permissão de escrita pode expirar ao fechar o navegador; Ajustes mostra a data da última gravação confirmada e quando é necessário autorizar novamente. Exportação e importação JSON funcionam independentemente desse recurso. Mantenha backups manuais fora do navegador, já que limpar dados do site apaga o armazenamento local.
