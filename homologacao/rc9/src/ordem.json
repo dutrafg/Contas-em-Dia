@@ -1,0 +1,23 @@
+[
+  "src/core/version.js",
+  "src/modules/categories.js",
+  "src/core/dates.js",
+  "src/core/store.js",
+  "src/modules/form-rules.js",
+  "src/modules/backup.js",
+  "src/modules/finance.js",
+  "src/core/pwa.js",
+  "src/core/ids.js",
+  "src/modules/schedules.js",
+  "src/modules/alerts.js",
+  "src/core/audit.js",
+  "src/core/logger.js",
+  "src/modules/views.js",
+  "src/modules/diagnostic-actions.js",
+  "src/modules/category-actions.js",
+  "src/repositories/financial-db.js",
+  "src/core/storage-audit.js",
+  "src/core/commands.js",
+  "src/core/regression-audit.js",
+  "src/main.js"
+]

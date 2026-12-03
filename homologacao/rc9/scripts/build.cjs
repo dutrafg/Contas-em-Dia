@@ -1,0 +1,47 @@
+// Gera o HTML único e a distribuição offline, com a mesma fonte RC9.
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const root = path.join(__dirname, "..");
+const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
+const write = (name, contents) =>
+  fs.writeFileSync(path.join(root, name), contents);
+const order = JSON.parse(read("src/ordem.json"));
+const js = "(() => {\n" + order.map(read).join("\n") + "})();\n";
+const template = read("index.html");
+const css = read("src/styles/app.css");
+const html = template
+  .replace("<!-- styles -->", () => "<style>" + css + "</style>")
+  .replace("<!-- script -->", () => "<script>" + js + "</script>");
+fs.mkdirSync(path.join(root, "dist/pwa"), { recursive: true });
+write(
+  "dist/Contas-em-Dia-v1.7.0-RC9-Homologacao.html",
+  html.replace("<!-- manifest -->", ""),
+);
+const pwa = html.replace(
+  "<!-- manifest -->",
+  '<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg">',
+);
+write("dist/pwa/index.html", pwa);
+for (const name of fs.readdirSync(path.join(root, "public"))) {
+  if (name !== "sw.js")
+    fs.copyFileSync(
+      path.join(root, "public", name),
+      path.join(root, "dist/pwa", name),
+    );
+}
+const digest = crypto
+  .createHash("sha256")
+  .update(pwa)
+  .update(read("public/sw.js"));
+for (const name of fs.readdirSync(path.join(root, "public")).sort()) {
+  if (name !== "sw.js")
+    digest.update(fs.readFileSync(path.join(root, "public", name)));
+}
+write(
+  "dist/pwa/sw.js",
+  read("public/sw.js").replace(
+    "__BUILD_HASH__",
+    digest.digest("hex").slice(0, 20),
+  ),
+);
