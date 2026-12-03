@@ -17,26 +17,18 @@
       };
     return null;
   }
+  // Mantém a mesma mensagem para a lista de avisos e para os limiares persistidos.
+  function budgetAlert(entry, milestone) {
+    return {id:`${entry.key}:${milestone}`,type:"limit",
+      message:`${entry.label}: ${money(entry.spent)} de ${money(entry.limit)} gastos (${milestone}% do limite).`};
+  }
   function pendingAlerts(data2, today3) {
     const preferences = data2.alertPreferences || {};
     const alerts = [];
-    const month3 = today3.slice(0, 7);
     if (preferences.limits !== false) {
-      const expenses=monthlyExpenseIndex(data2,month3);
-      for (const category of Object.keys(data2.limits || {})) {
-        const limitCents = limitInCents(data2,category);
-        if (limitCents <= 0) continue;
-        const spentCents = expenses.get(category)||0;
-        const reached = [25, 50, 75, 100].filter(
-          (milestone) => BigInt(spentCents) * 100n >= BigInt(limitCents) * BigInt(milestone)
-        );
-        const highest = reached.at(-1);
-        if (highest)
-          alerts.push({
-            id: `limit:${month3}:${category}:${highest}`,
-            type: "limit",
-            message: `${category}: ${money(spentCents)} de ${money(limitCents)} gastos (${highest}% do limite).`
-          });
+      for (const entry of budgetThresholds(data2,today3)) {
+        const highest = entry.reached.at(-1);
+        if (highest) alerts.push(budgetAlert(entry,highest));
       }
     }
     if (preferences.due !== false) {
@@ -79,24 +71,14 @@
     const markers = new Set(data2.alertMarkers || []);
     const activeMarkers = new Set();
     const alerts = [];
-    const month3 = today3.slice(0, 7);
     if (preferences.limits !== false) {
-      const expenses=monthlyExpenseIndex(data2,month3);
-      for (const category of Object.keys(data2.limits || {})) {
-        const limitCents = limitInCents(data2,category);
-        if (limitCents <= 0) continue;
-        const spentCents = expenses.get(category)||0;
-        for (const milestone of [25, 50, 75, 100]) {
-          const marker = `limit:${month3}:${category}:${milestone}`;
-          const reached=BigInt(spentCents) * 100n >= BigInt(limitCents) * BigInt(milestone);
-          if(reached)activeMarkers.add(marker);
-          if (reached && !markers.has(marker)) {
-            alerts.push({
-              id: marker,
-              type: "limit",
-              message: `${category}: ${money(spentCents)} de ${money(limitCents)} gastos (${milestone}% do limite).`
-            });
-            markers.add(marker);
+      for (const entry of budgetThresholds(data2,today3)) {
+        for (const milestone of entry.reached) {
+          const alert=budgetAlert(entry,milestone);
+          activeMarkers.add(alert.id);
+          if (!markers.has(alert.id)) {
+            alerts.push(alert);
+            markers.add(alert.id);
           }
         }
       }

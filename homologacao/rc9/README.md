@@ -1,6 +1,6 @@
-# Contas em Dia 1.7.0 RC11 Relatórios
+# Contas em Dia 1.7.0 RC12
 
-Candidata independente de relatórios baseada na RC11 de persistência. Use Node.js 24. A homologação continua condicionada ao seletor externo.
+Candidata de orçamento semanal e mensal baseada na RC11 de relatórios. Use Node.js 24.
 
 ## Build e testes
 
@@ -45,3 +45,5 @@ O teste de quota aplica limite à origem descartável e aguarda 31 segundos pela
 A RC10 mantém esquema de backup 1 e versão física IndexedDB 2. Use backup manual da origem antiga se o preview estiver em uma origem diferente. Restaure e compare registros e saldo. Para retornar à RC9, preserve a origem, backup e o IndexedDB e troque somente o conjunto da distribuição estática.
 
 Os testes dos relatórios no Chromium usam Python 3 para ler CSV e Poppler (pdftotext e pdftoppm) para ler e renderizar PDF. Em ambiente local, instale as ferramentas antes de npm run test:browser. Os arquivos gerados e as capturas são gravados sob o diretório de evidências. Rode npm run test:gate com os artefatos do mesmo commit. O gate permanece bloqueado até existir evidência nativa do seletor, descrita em docs/EVIDENCIA-SELETOR.md.
+
+Para executar o teste obrigatório de migração, compile o commit histórico 0f3cc5644a08aea2a5a133c8e7a66bcaf1d60772 em uma cópia descartável da main. Passe o caminho absoluto de seu dist em CED_LEGACY_DIST para npm run test:browser. A suíte usa o mesmo localhost para os dois HTMLs e desabilita service workers nesse cenário para isolar a migração. Os testes separados cobrem atualização e rollback de Service Worker.

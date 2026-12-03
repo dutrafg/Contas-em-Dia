@@ -66,7 +66,12 @@
       remove.dataset.removeLimit = name;
       remove.textContent = "Remover";
       label.append(document.createTextNode(name), wrapper);
-      wrapper.append(input, remove);
+      const weeklyInput = input.cloneNode();
+      delete weeklyInput.dataset.newLimit;
+      weeklyInput.dataset.weeklyLimit = name;
+      weeklyInput.setAttribute("aria-label", `Limite semanal para ${name}`);
+      weeklyInput.placeholder = "Sem limite semanal";
+      wrapper.append(input, weeklyInput, remove);
       host.append(label);
       [...select.options].find((option) => option.value === name)?.remove();
       select.value = "";
@@ -101,7 +106,9 @@
         for (const input of event.currentTarget.querySelectorAll(
           "[data-new-limit]"
         ))
-          setLimit(draft, input.dataset.newLimit, input.value);
+          setLimit(draft, input.dataset.newLimit, input.value || "0");
+        for (const input of form2.querySelectorAll("[data-weekly-limit]"))
+          weeklyLimit(draft, input.dataset.weeklyLimit, input.value);
         if (!await ctx.store(true, draft))
           throw Error(
             "N\xE3o foi poss\xEDvel salvar. Confira o armazenamento e tente novamente."

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 RC12
+
+- Adiciona tetos semanais opcionais, histórico de três meses e restante real, inclusive negativo.
+- Reexecuta migração direta da main 1.6.8 em Chromium com parcela e recorrência criadas no aplicativo histórico.
+- Identifica no PDF caracteres sem glifo e preserva o texto original no CSV.
+
 ## 1.7.0 RC11 — candidata de relatórios
 
 - Cria consultas mensal, anual e personalizada em revisão persistida, com caixa global, previsão, categorias, evolução diária e lançamentos filtrados.

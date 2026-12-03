@@ -12,7 +12,18 @@ const evidence = { checks: [], browser: null,
 };
 let servedBuild = 'rc10';
 const server = http.createServer((req,res) => {
-  const name = new URL(req.url,'http://localhost').pathname.replace(/^\/Contas-em-Dia\//,'') || 'index.html';
+  const pathname = new URL(req.url,'http://localhost').pathname;
+  if (pathname.startsWith('/legacy/') && process.env.CED_LEGACY_DIST) {
+    const oldRoot=path.resolve(process.env.CED_LEGACY_DIST);
+    const candidate=path.resolve(oldRoot,pathname.slice('/legacy/'.length));
+    if (!candidate.startsWith(oldRoot+path.sep) || !fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
+      res.writeHead(404).end(); return;
+    }
+    const extension=path.extname(candidate);
+    res.writeHead(200,{'Content-Type':{'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css'}[extension] || 'application/octet-stream'});
+    res.end(fs.readFileSync(candidate)); return;
+  }
+  const name = pathname.replace(/^\/Contas-em-Dia\//,'') || 'index.html';
   const types = {'index.html':'text/html; charset=utf-8','sw.js':'application/javascript',
     'manifest.webmanifest':'application/manifest+json','icon.svg':'image/svg+xml',
     'icon-192.png':'image/png','icon-512.png':'image/png'};
@@ -20,7 +31,7 @@ const server = http.createServer((req,res) => {
   res.writeHead(200, {'Content-Type':types[name],'Cache-Control':'no-cache'});
   const file = fs.readFileSync(path.join(base,name));
   if (servedBuild === 'update' && name === 'index.html') {
-    res.end(file.toString().replaceAll('1.7.0-rc.11.relatorios','1.7.0-rc.12-preview'));
+    res.end(file.toString().replaceAll('1.7.0-rc.12','1.7.0-rc.13-preview'));
   } else if (servedBuild === 'update' && name === 'sw.js') {
     res.end(file.toString().replace(/(const CACHE = PREFIX \+ ["'][a-f0-9]+)(["'])/, '$1-update-fixture$2'));
   } else {
@@ -80,10 +91,10 @@ function contrast(foreground, background) {
     page.on('pageerror',error => errors.push(error.message));
     // O relógio fixa a data do fixture sem alterar o armazenamento ou as respostas do servidor.
     await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.11.relatorios e saldo vazio', async () => {
+    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.12 e saldo vazio', async () => {
       await page.goto(url);
       await page.locator('.brand small').waitFor();
-      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.11.relatorios');
+      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.12');
       assert.match(await page.locator('.balance-grid .highlight strong').innerText(), /0,00/);
       return { route: new URL(page.url()).pathname, version: await page.locator('.brand small').innerText() };
     });
@@ -205,9 +216,9 @@ function contrast(foreground, background) {
         await waitUntil(async()=>await page.locator('.brand small').textContent({timeout:3000})===expected);
         assert.match(await page.locator('.highlight strong').innerText(), /2\.573,92/);
       };
-      await apply('update','v1.7.0-rc.12-preview');
-      await apply('rc10','v1.7.0-rc.11.relatorios');
-      return { heldForConfirmation:true, rollback:'v1.7.0-rc.11.relatorios', revisionBefore:snapshot,
+      await apply('update','v1.7.0-rc.13-preview');
+      await apply('rc10','v1.7.0-rc.12');
+      return { heldForConfirmation:true, rollback:'v1.7.0-rc.12', revisionBefore:snapshot,
         balance:await page.locator('.highlight strong').innerText() };
     });
     await check('Erros de JavaScript no navegador', 'Sem exceções não tratadas durante os fluxos', () => {
@@ -234,6 +245,10 @@ function contrast(foreground, background) {
     await reportsPage.locator('.brand').waitFor();
     await require('./reports.cjs').exerciseReports({context:reportsContext,page:reportsPage,url,check,destination});
     await reportsContext.close();
+
+    const {migrateLegacy,exerciseBudget}=require('./budget-migration.cjs');
+    await exerciseBudget({browser,url,check,destination});
+    await migrateLegacy({browser,url,addEntry,check,destination});
 
     const picker = {name:'Seletor nativo de arquivo para backup automático',
       expected:'Somente arquivo sintético autorizado, gravado e relido após nova alteração.'};

@@ -118,6 +118,12 @@
       if(!isObject(value2.limitCentsById)||Object.keys(value2.limitCentsById).length!==Object.keys(cents).length||Object.entries(cents).some(([id,v])=>!Object.hasOwn(value2.limitCentsById,id)||value2.limitCentsById[id]!==v))throw Error("Limites em centavos inconsistentes com o backup");
     }
     value2.limitCentsById=cents;
+    // Backups anteriores não tinham limite semanal. Não crie limites por padrão.
+    const weekly=value2.weeklyLimitCentsById === undefined ? {} : value2.weeklyLimitCentsById;
+    if (!isObject(weekly) || Object.entries(weekly).some(([id,amount]) =>
+        !Object.hasOwn(cents,id) || !Number.isSafeInteger(amount) || amount<1 || amount>MAX_ITEM_CENTS))
+      throw Error("Limite semanal inválido ou sem categoria ativa");
+    value2.weeklyLimitCentsById=weekly;
     return value2;
   }
   function protectUnreadable(raw, error) {

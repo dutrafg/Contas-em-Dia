@@ -35,7 +35,9 @@ function parsePdf(file){
 async function exerciseReports({context,page,url,check,destination}){
   await check('Relatórios conciliam tela, PDF e CSV offline',
     'Saldo 2.573,91 e projeção 2.573,90 conciliados com os arquivos reais.',async()=>{
-      await restore(page,fixture);
+      const unicode=structuredClone(fixture);
+      unicode.items.find(row=>row.id==="mercado").title+=" 🧪";
+      await restore(page,unicode);
       await page.locator('nav [data-tab=resumo]').click();
       assert.match(await page.locator('main').innerText(),/2\.573,91/);
       await page.locator('nav [data-tab=relatorios]').click();
@@ -56,6 +58,7 @@ async function exerciseReports({context,page,url,check,destination}){
       const cents=rows.reduce((acc,r)=>acc+BigInt(r.fluxo_brl.replace(',','')),0n);
       assert.equal(cents,207390n);
       assert.equal(rows[1].fluxo_brl,'-175,29');
+      assert.match(rows[1].descrição,/🧪/);
       assert.equal(rows[4]['situação'],'previsto');
       assert(rows.every(r=>r.corte==='2026-12-10'&&r.início==='2026-12-01'&&r.fim==='2026-12-31'));
       const pdfText=parsePdf(pdf);
@@ -64,6 +67,8 @@ async function exerciseReports({context,page,url,check,destination}){
         assert(line?.includes(value), label+' ausente em '+line);
       }
       assert.equal(pdfText.match(/Despesa prevista/g)?.length,1);
+      assert.match(pdfText,/\[U\+1F9EA\]/);
+      assert.match(pdfText,/Caracteres fora da fonte/);
       execFileSync('pdftoppm',['-f','1','-l','1','-r','92','-png','-singlefile',pdf,path.join(destination,'PDF-RC11-curto')]);
       const widths=[];
       for(const width of [320,360,390,768,1024,1440]){
