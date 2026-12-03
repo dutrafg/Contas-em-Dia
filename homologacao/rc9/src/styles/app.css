@@ -594,7 +594,7 @@ dialog::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Celular: navegação rolável e um cartão por linha em telas estreitas. */
+/* Celular: mantém os módulos visíveis e coloca os cartões em uma coluna. */
 @media (max-width: 760px) {
   header {
     height: 64px;
@@ -611,19 +611,18 @@ dialog::backdrop {
     flex-direction: row;
     align-items: center;
     height: auto;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
+    flex-wrap: wrap;
+    gap: 4px;
     white-space: nowrap;
     padding: 8px 12px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
     background: #13211d;
-    scrollbar-width: thin;
   }
   nav button {
     flex: none;
-    min-height: 38px;
-    padding: 8px 12px;
+    min-height: 44px;
+    padding: 8px 9px;
     font-size: 12px;
   }
   main {

@@ -145,11 +145,19 @@ function contrast(foreground, background) {
     });
     await check('Larguras do resumo e abertura por teclado', 'Sem overflow horizontal entre 320 e 1440 px; foco na descrição', async () => {
       const widths=[];
+      await page.waitForFunction(()=> !document.querySelector('#toast')?.classList.contains('show'));
       for(const width of [320,360,390,768,1024,1440]) {
         await page.setViewportSize({width,height:900});
         const actual = await page.evaluate(() => document.documentElement.scrollWidth);
         assert(actual<=width,`${width}px: largura do documento ${actual}px`);
-        widths.push({width,actual});
+        const menu = await page.locator('nav').evaluate(el => ({
+          fullyVisible: [...el.querySelectorAll('button')].every(button => {
+            const bounds=button.getBoundingClientRect();
+            return bounds.left>=0 && bounds.right<=innerWidth && bounds.height>=44;
+          })
+        }));
+        assert.equal(menu.fullyVisible,true,`menu cortado ou alvo pequeno em ${width}px`);
+        widths.push({width,actual,...menu});
         if(width===390 || width===1440) await page.screenshot({path:path.join(destination,`Resumo-RC9-${width}.png`),fullPage:true});
       }
       await page.locator('#new').focus();
