@@ -1,6 +1,6 @@
-# Contas em Dia 1.7.0 RC13
+# Contas em Dia 1.7.0 RC14
 
-Candidata de investimentos baseada na RC12. Use Node.js 24.
+Candidata com paletas visuais baseada na RC13. Use Node.js 24.
 
 ## Build e testes
 

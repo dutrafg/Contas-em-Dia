@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 RC14
+
+- Adiciona cinco paletas e variantes claro/escuro, mantendo o modo automático e a aparência anterior por padrão.
+- Audita telas e navegação em múltiplas larguras no Chromium com axe-core.
+
 ## 1.7.0 RC13
 
 - Registra posição inicial, aporte, rendimento creditado, resgate líquido e meta vinculada.

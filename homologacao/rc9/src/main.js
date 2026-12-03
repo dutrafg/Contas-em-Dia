@@ -29,9 +29,18 @@
   var dayPage=0,seriesPage=0;
   var settingsSection = "main";
   var budgetDirty = false;
+  const preferLight = matchMedia("(prefers-color-scheme: light)");
+  // A paleta escolhe a identidade e o modo automático obedece ao sistema.
   function applyTheme() {
-    document.documentElement.dataset.theme = data.uiPreferences?.theme || "auto";
+    const root=document.documentElement.dataset;
+    const theme=data.uiPreferences?.theme || "auto";
+    root.theme=theme;
+    root.scheme=theme==="auto"?(preferLight.matches?"light":"dark"):theme;
+    const palette=data.uiPreferences?.palette;
+    if(PALETTES.includes(palette)) root.palette=palette;
+    else delete root.palette;
   }
+  preferLight.addEventListener("change",applyTheme);
   applyTheme();
   var activeAlerts = visibleAlerts();
   var lastRenderedTab = tab;
@@ -479,6 +488,14 @@
         });
         if (await store(true,draft)) toast("Prefer\xEAncia de avisos salva");
       });
+    });
+    document.querySelector("#palette-picker")?.addEventListener("change", async (event)=>{
+      const draft=structuredClone(data);
+      draft.uiPreferences.palette=event.target.value;
+      if(await store(false,draft)) {
+        log("ui","palette_changed","info");
+        applyTheme(); render(); toast("Paleta atualizada");
+      }
     });
     document.querySelector("#theme-picker")?.addEventListener("change", async (e) => {
       const draft=structuredClone(data);

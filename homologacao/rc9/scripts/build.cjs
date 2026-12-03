@@ -9,7 +9,7 @@ const write = (name, contents) =>
 const order = JSON.parse(read("src/ordem.json"));
 const js = "(() => {\n" + order.map(read).join("\n") + "})();\n";
 const template = read("index.html");
-const css = read("src/styles/app.css");
+const css = read("src/styles/app.css") + "\n" + read("src/styles/palettes.css");
 // A distribuição UMD é incorporada no mesmo arquivo para exportar offline.
 const pdfLibrary = read("node_modules/jspdf/dist/jspdf.umd.min.js").replace(
   /<\/script/gi,
@@ -36,7 +36,7 @@ const html = template
   );
 fs.mkdirSync(path.join(root, "dist/pwa"), { recursive: true });
 write(
-  "dist/Contas-em-Dia-v1.7.0-RC13-Homologacao.html",
+  "dist/Contas-em-Dia-v1.7.0-RC14-Homologacao.html",
   html.replace("<!-- manifest -->", ""),
 );
 const pwa = html.replace(

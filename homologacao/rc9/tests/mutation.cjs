@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const root = path.join(__dirname,'..');
-const html = fs.readFileSync(path.join(root,'dist/Contas-em-Dia-v1.7.0-RC13-Homologacao.html'),'utf8');
+const html = fs.readFileSync(path.join(root,'dist/Contas-em-Dia-v1.7.0-RC14-Homologacao.html'),'utf8');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(),'ced-mutacao-'));
 const cases = [
   ['sinal de aporte e despesa','item.type === "entrada" ? item.cents : -item.cents','item.cents','Oráculo independente BigInt'],
