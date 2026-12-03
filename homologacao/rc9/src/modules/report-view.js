@@ -27,6 +27,7 @@ function reportView(state, categories) {
       ["entrada", "Entrada"],
       ["saida", "Despesa"],
       ["investimento", "Aporte"],
+      ["resgate", "Resgate"],
     ])}
     ${selects("status", "Situação", [
       ["", "Todas"],
@@ -47,6 +48,7 @@ function reportView(state, categories) {
     ["Entradas", "entrada"],
     ["Despesas", "saida"],
     ["Aportes", "investimento"],
+    ...(totals.resgate ? [["Resgates", "resgate"]] : []),
     ["Fechamento", "closing"],
   ]
     .map(
@@ -72,7 +74,12 @@ function reportView(state, categories) {
       fmt(r.date),
       r.title,
       r.category,
-      { saida: "Despesa", investimento: "Aporte", entrada: "Entrada" }[r.type],
+      {
+        saida: "Despesa",
+        investimento: "Aporte",
+        entrada: "Entrada",
+        resgate: "Resgate",
+      }[r.type],
       r.status,
       formatCents(r.delta),
     ]),

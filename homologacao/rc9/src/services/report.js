@@ -11,7 +11,7 @@ function buildFinancialReport(data, options) {
   if (
     ![first, last, cutoff].every(isISODate) ||
     first > last ||
-    (type && !TYPES.has(type)) ||
+    (type && !TYPES.has(type) && type !== "resgate") ||
     (status && !STATUSES.has(status)) ||
     (category && !data.categories?.includes(category))
   ) {
@@ -36,7 +36,7 @@ function buildFinancialReport(data, options) {
       }
       if (
         (category && item.category !== category) ||
-        (type && item.type !== type) ||
+        (type && reportedType(item) !== type) ||
         (status && item.status !== status)
       )
         return;
@@ -44,16 +44,17 @@ function buildFinancialReport(data, options) {
         id,
         date,
         title,
-        type: kind,
+
         status: state,
         category: group,
         cents,
       } = item;
       rows.push({
+        type: reportedType(item),
         id,
         date,
         title,
-        type: kind,
+
         status: state,
         category: group,
         cents,

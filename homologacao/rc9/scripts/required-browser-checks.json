@@ -27,5 +27,6 @@
   "Relatório fixa a revisão e separa filtros de caixa global",
   "PDF longo, PDF vazio e CSV de volume",
   "Orçamento semanal, mensal e remoção offline",
-  "Migração real da main 1.6.8 na mesma origem"
+  "Migração real da main 1.6.8 na mesma origem",
+  "Investimentos reconciliam caixa, posição, meta e transferências após reload"
 ]

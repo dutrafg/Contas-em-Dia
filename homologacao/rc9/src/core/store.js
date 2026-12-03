@@ -124,6 +124,7 @@
         !Object.hasOwn(cents,id) || !Number.isSafeInteger(amount) || amount<1 || amount>MAX_ITEM_CENTS))
       throw Error("Limite semanal inválido ou sem categoria ativa");
     value2.weeklyLimitCentsById=weekly;
+    validatePortfolio(value2);
     return value2;
   }
   function protectUnreadable(raw, error) {

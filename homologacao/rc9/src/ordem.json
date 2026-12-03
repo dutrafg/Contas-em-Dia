@@ -15,6 +15,7 @@
   "src/services/report.js",
   "src/services/report-export.js",
   "src/services/budget.js",
+  "src/services/portfolio.js",
   "src/modules/views.js",
   "src/modules/diagnostic-actions.js",
   "src/modules/category-actions.js",
@@ -23,5 +24,6 @@
   "src/core/commands.js",
   "src/core/regression-audit.js",
   "src/modules/report-view.js",
+  "src/modules/portfolio-view.js",
   "src/main.js"
 ]

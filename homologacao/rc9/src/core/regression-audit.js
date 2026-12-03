@@ -223,3 +223,13 @@
       return row.weekSpent===29 && row.spent===0 && row.weekly===17500;
     },"Semana e mês conciliados","Consumo incorreto")];
   }
+
+  // Posição inicial e meta não debitem o caixa.
+  function auditPortfolio() {
+    return [check("investimentos","RC13 posição inicial sem efeito no caixa",()=>{
+      const data=initial();
+      savePortfolioAccount(data,{name:"Teste",goal:"Reserva",target:"20"});
+      changePortfolioEvent(data,{accountId:data.portfolio.accounts[0].id,type:"abertura",date:"2026-12-03",amount:"30"});
+      return balanceCents(validate(data))===0 && portfolioPosition(data,"2026-12-03")[0].balance===3000;
+    },"Posição e caixa independentes","Movimento de caixa inesperado")];
+  }
