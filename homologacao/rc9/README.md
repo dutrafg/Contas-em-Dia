@@ -1,6 +1,6 @@
-# Contas em Dia 1.7.0 RC14
+# Contas em Dia 1.7.0 RC15
 
-Candidata com paletas visuais baseada na RC13. Use Node.js 24.
+Candidata de homologação baseada na RC14. Use Node.js 24.
 
 ## Build e testes
 
@@ -47,3 +47,5 @@ A RC10 mantém esquema de backup 1 e versão física IndexedDB 2. Use backup man
 Os testes dos relatórios no Chromium usam Python 3 para ler CSV e Poppler (pdftotext e pdftoppm) para ler e renderizar PDF. Em ambiente local, instale as ferramentas antes de npm run test:browser. Os arquivos gerados e as capturas são gravados sob o diretório de evidências. Rode npm run test:gate com os artefatos do mesmo commit. O gate permanece bloqueado até existir evidência nativa do seletor, descrita em docs/EVIDENCIA-SELETOR.md.
 
 Para executar o teste obrigatório de migração, compile o commit histórico 0f3cc5644a08aea2a5a133c8e7a66bcaf1d60772 em uma cópia descartável da main. Passe o caminho absoluto de seu dist em CED_LEGACY_DIST para npm run test:browser. A suíte usa o mesmo localhost para os dois HTMLs e desabilita service workers nesse cenário para isolar a migração. Os testes separados cobrem atualização e rollback de Service Worker.
+
+Na RC15, esbuild agrupa apenas os módulos ES puros em src/domain no escopo privado do HTML. O restante continua sendo carregado na ordem documentada. O build é local e serve exatamente os mesmos recursos no PWA. O seletor nativo de backup e a instalação em Windows e Android exigem comprovação em dispositivos reais.

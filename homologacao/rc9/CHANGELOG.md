@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 RC15
+
+- Centraliza regras de fluxo e calendário em módulos ES e amplia a verificação de formatação das fontes.
+- Verifica manifest, ícones, agenda na virada do ano e isolamento dos caches da raiz e da subpasta.
+- Mantém as verificações manuais do seletor e da instalação física separadas da suíte automatizada.
+
 ## 1.7.0 RC14
 
 - Adiciona cinco paletas e variantes claro/escuro, mantendo o modo automático e a aparência anterior por padrão.

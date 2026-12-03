@@ -23,7 +23,7 @@ function scanLedger(items, visit) {
     gross += item.cents;
     if (gross > MAX_GROSS_CENTS)
       throw Error("Total bruto acima do limite de precisão monetária");
-    visit(item, item.type === "entrada" ? item.cents : -item.cents);
+    visit(item, cashDelta(item));
   }
 }
 
@@ -146,11 +146,4 @@ function monthlyExpenseIndex(data, month) {
     }
   });
   return totals;
-}
-
-// Um resgate é entrada de caixa, porém pertence à categoria contábil de transferência.
-function reportedType(item) {
-  return item.portfolioEventId && item.type === "entrada"
-    ? "resgate"
-    : item.type;
 }
