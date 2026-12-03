@@ -162,3 +162,16 @@
 :root[data-palette] .report-table:focus-visible {
   outline-offset: -2px;
 }
+
+[hidden] {
+  display: none !important;
+}
+:root[data-palette] :is(.weekday, .limit-row small) {
+  color: var(--subtext);
+}
+:root[data-palette]
+  :is(.alert-notice, .panel-head button:not(.primary), [data-remove-limit]) {
+  color: var(--text);
+  background: var(--field);
+  border-color: var(--border);
+}
