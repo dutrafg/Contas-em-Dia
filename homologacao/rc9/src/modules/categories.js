@@ -95,6 +95,7 @@
     delete data2.limits[name];
     data2.alertMarkers=(data2.alertMarkers||[]).filter(m=>!m.startsWith("limit:")||m.slice(14,m.lastIndexOf(":"))!==name);
     if(data2.limitCentsById && data2.categoryIds?.[name])delete data2.limitCentsById[data2.categoryIds[name]];
+    if (data2.weeklyLimitCentsById) delete data2.weeklyLimitCentsById[data2.categoryIds?.[name]];
     if(data2.categoryIds)delete data2.categoryIds[name];
   }
   function limitInCents(data2,name){
@@ -125,6 +126,7 @@
     if (!data2.categories.includes(name)) throw Error("Categoria n\xE3o encontrada");
     data2.alertMarkers=(data2.alertMarkers||[]).filter(m=>!m.startsWith("limit:")||m.slice(14,m.lastIndexOf(":"))!==name);
     if(data2.limitCentsById && data2.categoryIds?.[name])delete data2.limitCentsById[data2.categoryIds[name]];
+    if (data2.weeklyLimitCentsById) delete data2.weeklyLimitCentsById[data2.categoryIds?.[name]];
     return delete data2.limits[name];
   }
 

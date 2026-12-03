@@ -36,7 +36,7 @@ const html = template
   );
 fs.mkdirSync(path.join(root, "dist/pwa"), { recursive: true });
 write(
-  "dist/Contas-em-Dia-v1.7.0-RC11-Homologacao.html",
+  "dist/Contas-em-Dia-v1.7.0-RC12-Homologacao.html",
   html.replace("<!-- manifest -->", ""),
 );
 const pwa = html.replace(

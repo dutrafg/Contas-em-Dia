@@ -22,3 +22,13 @@ O limite bruto garante a precisão de qualquer subtotal de um subconjunto em Num
 - O intervalo inicial/final é inclusivo. Caixa realizado e categorias de despesas são globais para o período. Os filtros de categoria, tipo e situação afetam a tabela, o CSV e os subtotais filtrados. A projeção usa todos os lançamentos acumulados até o corte inclusivo, inclusive anteriores ao período exibido. Dias sem movimento mantêm o saldo anterior.
 - CSV UTF-8 com BOM, ponto e vírgula, datas ISO, fluxo decimal com vírgula e sinal de caixa. Exporta somente lançamentos filtrados. Textos são delimitados por aspas, com aspas internas duplicadas. Prefixo apóstrofo neutraliza células que podem iniciar fórmula; eventual reimportação deverá tratar deliberadamente a representação. Esta versão não importa CSV de relatórios.
 - PDF A4 local com revisão, versão, período, filtros, corte, categorias e lançamentos opcionais. A biblioteca jsPDF 4.2.1 (MIT) está fixada no lockfile e incorporada ao HTML único. Emissão vetorial de texto e linhas sem passagem de HTML arbitrário, sem CDN e sem chamadas de rede. Subconjuntos locais de Noto Sans Regular e Bold, sob SIL OFL 1.1, cobrem português e caracteres latinos; conjuntos complexos de Unicode e outros leitores estão fora da comprovação atual.
+
+## Orçamento RC12
+
+O limite mensal usa o mês civil da data local. A semana vai de segunda a domingo e inclui as duas pontas mesmo ao cruzar mês/ano. O consumo inclui apenas despesas realizadas. Previsto fica separado e o restante é limite menos consumo, inclusive negativo. Zero ou valor semanal vazio desabilitam o teto. O histórico independente do teto lista despesas realizadas dos três meses mais recentes. Os tetos semanais usam IDs estáveis em weeklyLimitCentsById, um campo opcional no schema v1. A remoção de um teto mensal pela interface também remove o semanal associado. Renomear mantém o ID, o histórico e o teto. O mesmo mês/semana conserva os marcadores de aviso já emitidos após fechar e reabrir o app.
+
+## Compatibilidade 1.6.8
+
+A migração usa a chave localStorage da mesma origem somente se ainda não existir estado transacional. O original permanece intocado. O teste cria lançamentos, parcelas e série na build histórica e compara todos os campos preexistentes após importar na RC12 e reabrir. O rollback para a build histórica na mesma origem abre o estado original, sem alterações posteriores da candidata. Exporte o estado atual antes de decidir sobre migração em direção inversa. Sistemas anteriores não divulgam os tetos semanais; o rollback não equivale à edição com suporte completo dessas extensões.
+
+O PDF identifica caracteres fora da fonte com seu ponto de código, por exemplo [U+1F9EA], e inclui aviso quando há substituição. O CSV retém o texto em UTF-8.

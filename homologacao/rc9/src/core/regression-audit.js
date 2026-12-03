@@ -212,3 +212,14 @@
         r.totals.investimento===29 && r.rows.length===3;
     },"Centavos conciliados","Divergência no relatório")];
   }
+
+  // Exercita a separação dos períodos em uma virada de ano real.
+  function auditBudget() {
+    return [check("limites","RC12 semana cruza o ano com consumo separado",()=>{
+      const data=validate(initial());
+      data.items=[{id:"s",title:"Despesa sintética",type:"saida",status:"realizado",date:"2024-12-31",cents:29,category:"Mercado"}];
+      weeklyLimit(data,"Mercado","175");
+      const row=budgetSnapshot(data,"2025-01-01").rows.find(x=>x.name==="Mercado");
+      return row.weekSpent===29 && row.spent===0 && row.weekly===17500;
+    },"Semana e mês conciliados","Consumo incorreto")];
+  }

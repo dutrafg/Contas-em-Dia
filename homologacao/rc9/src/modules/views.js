@@ -77,19 +77,34 @@
     }
     function limitRows() {
       const data2 = ctx.data();
-      const categories = data2.categories.filter(
-        (name) => Object.hasOwn(data2.limits, name)
-      );
-      const expenses=monthlyExpenseIndex(data2,month());
-      return categories.map((name) => {
-        const maxCents=limitInCents(data2,name), max=maxCents/100;
-        const spentCents=expenses.get(name)||0, spent=spentCents/100;
-        const percent = maxCents ? Number(BigInt(spentCents)*100n/BigInt(maxCents)) : 0;
-        return `<div class="limit-row"><div class="spread"><strong>${esc(name)}</strong><span>${formatCents(spentCents)} / ${max ? formatCents(maxCents) : "sem limite"}</span></div><div class="track"><div class="fill ${percent >= 100 ? "danger" : percent >= 75 ? "warning" : ""}" style="width:${Math.min(percent, 100)}%"></div></div><small>${max ? percent + "% utilizado" : "Defina um limite para acompanhar"}</small></div>`;
-      }).join("");
+      const model=budgetSnapshot(data2,today());
+      const limitLine=(limit,spent,planned)=>{
+        const percent=limit ? Number(BigInt(spent)*100n/BigInt(limit)) : 0;
+        return `<div class="spread"><span>${formatCents(spent)} realizado · ${formatCents(planned)} previsto</span><span>${limit ? formatCents(limit) : "Sem limite"}</span></div>
+          <div class="track"><div class="fill ${percent>=100?"danger":percent>=75?"warning":""}" style="width:${Math.min(percent,100)}%"></div></div>
+          <small>${limit ? `${percent}% consumido · Restante ${formatCents(limit-spent)}` : "Sem teto configurado"}</small>`;
+      };
+      return model.rows.map(row=>`<div class="limit-row"><strong>${esc(row.name)}</strong>
+        <p>Mês civil</p>${limitLine(row.limit,row.spent,row.planned)}
+        ${row.weekly ? `<p>Semana · ${fmt(model.first)} a ${fmt(model.last)}</p>${limitLine(row.weekly,row.weekSpent,row.weekPlanned)}` : ""}
+        </div>`).join("");
     }
-    function savedLimitRow(name, amount) {
-      return `<label class="limit-editor-row">${esc(name)}<span class="inline-limit"><input data-limit="${esc(name)}" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" value="${amount}" required><button type="button" data-remove-limit="${esc(name)}" aria-label="Tirar ${esc(name)} dos limites">Tirar dos limites</button></span></label>`;
+    // Mantém o editor atual e acrescenta um teto semanal opcional por categoria.
+    function savedLimitRow(name, amount, weekly) {
+      return `<label class="limit-editor-row">${esc(name)}<span class="inline-limit">
+        <input data-limit="${esc(name)}" aria-label="Limite mensal para ${esc(name)}" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" value="${amount}" required>
+        <input data-weekly-limit="${esc(name)}" aria-label="Limite semanal para ${esc(name)}" type="number" min="0" max="999999999" step="0.01" inputmode="decimal" value="${weekly || ""}" placeholder="Sem limite semanal">
+        <button type="button" data-remove-limit="${esc(name)}" aria-label="Tirar ${esc(name)} dos limites">Tirar dos limites</button></span></label>`;
+    }
+    // Histórico por categoria inclui gastos mesmo após remover o limite.
+    function budgetHistory(data) {
+      const {months}=budgetSnapshot(data,today());
+      const labels=[...months.keys()];
+      const names=[...new Set([...months.values()].flatMap(entries=>[...entries.keys()]))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+      if (!names.length) return '<p>Nenhuma despesa no intervalo.</p>';
+      return `<div class="report-table" role="region" aria-label="Histórico de gastos" tabindex="0"><table><thead><tr><th scope="col">Categoria</th>${labels.map(label=>`<th scope="col">${label}</th>`).join("")}</tr></thead><tbody>
+        ${names.map(name=>`<tr><th scope="row">${esc(name)}</th>${labels.map(label=>`<td>${formatCents(months.get(label).get(name)?.spent??0)}</td>`).join("")}</tr>`).join("")}
+        </tbody></table></div>`;
     }
     function limitCategoryPicker(available) {
       const options = available.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join("");
@@ -104,11 +119,11 @@
       const available = data2.categories.filter(
         (name) => !Object.hasOwn(data2.limits, name)
       );
-      const rows = configured.map((name) => savedLimitRow(name, limitInCents(data2,name)/100)).join("");
+      const rows = configured.map((name) => savedLimitRow(name, limitInCents(data2,name)/100, (data2.weeklyLimitCentsById?.[data2.categoryIds?.[name]] ?? 0)/100)).join("");
       const categoryRows = data2.categories.map(
         (name) => `<div class="category-row"><strong>${esc(name)}</strong><div class="actions">${name !== "Outros" ? `<button type="button" data-rename="${esc(name)}">Renomear</button><button type="button" data-remove="${esc(name)}">Excluir</button>` : "<small>Categoria padr\xE3o</small>"}</div></div>`
       ).join("");
-      return `<div class="heading"><div><p class="eyebrow">OR\xC7AMENTO</p><h1>Limites de gastos</h1><p>Defina quanto pode gastar por m\xEAs em cada categoria.</p></div></div><div class="columns"><section class="panel"><div class="panel-head"><h2>Todos os limites mensais</h2></div><form id="limit-form">${rows}<div id="new-limit-rows"></div>${limitCategoryPicker(available)}<button class="primary save-all-limits">Salvar todos os limites</button></form></section><section class="panel"><h2>Acompanhamento deste m\xEAs</h2>${limitRows()}<p class="hint">Contamos apenas despesas marcadas como realizadas. Valores previstos n\xE3o entram at\xE9 serem confirmados.</p></section></div><section class="panel categories-panel"><div class="panel-head"><h2>Categorias do aplicativo</h2></div><p class="hint">\u201CTirar dos limites\u201D mant\xE9m a categoria dispon\xEDvel nos lan\xE7amentos. Para apagar a categoria do aplicativo, use Excluir abaixo.</p><form id="add-category-form" class="inline-form"><label>Nova categoria<input name="name" maxlength="45" placeholder="Ex.: Academia" required></label><button class="primary">+ Criar categoria</button></form><div class="category-list">${categoryRows}</div><p class="hint">Categorias com lan\xE7amentos podem ser renomeadas. A exclus\xE3o s\xF3 \xE9 permitida quando n\xE3o h\xE1 hist\xF3rico.</p></section>`;
+      return `<div class="heading"><div><p class="eyebrow">OR\xC7AMENTO</p><h1>Limites de gastos</h1><p>Defina quanto pode gastar por m\xEAs em cada categoria.</p></div></div><div class="columns"><section class="panel"><div class="panel-head"><h2>Limites mensal e semanal</h2></div><form id="limit-form">${rows}<div id="new-limit-rows"></div>${limitCategoryPicker(available)}<button class="primary save-all-limits">Salvar todos os limites</button></form></section><section class="panel"><h2>Acompanhamento do orçamento</h2>${limitRows()}<p class="hint">Contamos apenas despesas marcadas como realizadas. Valores previstos n\xE3o entram at\xE9 serem confirmados.</p></section></div><section class="panel"><h2>Despesas realizadas nos últimos três meses</h2>${budgetHistory(data2)}</section><section class="panel categories-panel"><div class="panel-head"><h2>Categorias do aplicativo</h2></div><p class="hint">\u201CTirar dos limites\u201D mant\xE9m a categoria dispon\xEDvel nos lan\xE7amentos. Para apagar a categoria do aplicativo, use Excluir abaixo.</p><form id="add-category-form" class="inline-form"><label>Nova categoria<input name="name" maxlength="45" placeholder="Ex.: Academia" required></label><button class="primary">+ Criar categoria</button></form><div class="category-list">${categoryRows}</div><p class="hint">Categorias com lan\xE7amentos podem ser renomeadas. A exclus\xE3o s\xF3 \xE9 permitida quando n\xE3o h\xE1 hist\xF3rico.</p></section>`;
     }
     function diagnosticPage2() {
       const data2 = ctx.data();

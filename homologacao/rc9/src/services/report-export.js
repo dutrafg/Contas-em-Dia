@@ -62,7 +62,21 @@ function reportPdf(
   });
   let y;
   let section = "";
-  const text = (value) => String(value).replace(/[\p{Cc}\p{Cf}]/gu, " ");
+  // Preserva a identificação de caracteres sem glifo em vez de omiti-los no PDF.
+  doc.setFont("CedReport", "normal");
+  const font = doc.getFont().metadata;
+  const text = (value) =>
+    Array.from(
+      String(value)
+        .normalize("NFC")
+        .replace(/[\p{Cc}\p{Cf}]/gu, " "),
+      (char) => {
+        const point = char.codePointAt(0);
+        return font.characterToGlyph(point)
+          ? char
+          : "[U+" + point.toString(16).toUpperCase() + "]";
+      },
+    ).join("");
   const money = (cents) => formatCents(cents).replace(/\u00a0/g, " ");
   function header() {
     doc.setFillColor(12, 54, 45);
@@ -128,6 +142,19 @@ function reportPdf(
       ", situação " +
       (report.status || "todas"),
   );
+  if (
+    [report.category, ...report.totals.categories.keys()].some((value) =>
+      text(value).includes("[U+"),
+    ) ||
+    (includeEntries &&
+      report.rows.some(
+        (row) =>
+          text(row.title).includes("[U+") || text(row.category).includes("[U+"),
+      ))
+  )
+    wrapped(
+      "Caracteres fora da fonte aparecem como [U+...] neste PDF. O CSV preserva o texto em UTF-8.",
+    );
   heading("Caixa global realizado");
   for (const [label, key] of [
     ["Abertura", "opening"],
