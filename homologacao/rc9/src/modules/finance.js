@@ -78,7 +78,12 @@ function financialSnapshot(data, date, month, forecastDate = date) {
   ) {
     throw Error("Período financeiro inválido");
   }
-  const firstDay = month + "-01";
+  return financialRange(data, date, month + "-01", month + "-31", forecastDate);
+}
+
+// A mesma consolidação alimenta resumo e relatórios. O fim do mês pode ser uma
+// sentinela lexicográfica porque scanLedger valida as datas de cada registro.
+function financialRange(data, date, firstDay, lastDay, forecastDate, onPeriod) {
   const snapshot = {
     available: 0,
     projected: 0,
@@ -91,10 +96,12 @@ function financialSnapshot(data, date, month, forecastDate = date) {
   };
   scanLedger(data.items, (item, delta) => {
     if (item.date <= forecastDate) snapshot.projected += delta;
+    const within = item.date >= firstDay && item.date <= lastDay;
+    if (within && onPeriod) onPeriod(item, delta);
     if (item.status !== "realizado") return;
     if (item.date <= date) snapshot.available += delta;
     if (item.date < firstDay) snapshot.opening += delta;
-    if (item.date.slice(0, 7) !== month) return;
+    if (!within) return;
     snapshot[item.type] += item.cents;
     addMonthlyExpense(snapshot.categories, item);
   });

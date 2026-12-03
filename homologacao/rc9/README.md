@@ -1,6 +1,6 @@
-# Contas em Dia 1.7.0 RC10
+# Contas em Dia 1.7.0 RC11 Relatórios
 
-Checkpoint de homologação baseado no commit auditado da RC9. Requer Node.js 24. O aplicativo compilado usa APIs nativas do navegador.
+Candidata independente de relatórios baseada na RC11 de persistência. Use Node.js 24. A homologação continua condicionada ao seletor externo.
 
 ## Build e testes
 
@@ -43,3 +43,5 @@ O teste de quota aplica limite à origem descartável e aguarda 31 segundos pela
 ### Migração
 
 A RC10 mantém esquema de backup 1 e versão física IndexedDB 2. Use backup manual da origem antiga se o preview estiver em uma origem diferente. Restaure e compare registros e saldo. Para retornar à RC9, preserve a origem, backup e o IndexedDB e troque somente o conjunto da distribuição estática.
+
+Os testes dos relatórios no Chromium usam Python 3 para ler CSV e Poppler (pdftotext e pdftoppm) para ler e renderizar PDF. Em ambiente local, instale as ferramentas antes de npm run test:browser. Os arquivos gerados e as capturas são gravados sob o diretório de evidências. Rode npm run test:gate com os artefatos do mesmo commit. O gate permanece bloqueado até existir evidência nativa do seletor, descrita em docs/EVIDENCIA-SELETOR.md.

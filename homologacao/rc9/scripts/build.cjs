@@ -10,9 +10,30 @@ const order = JSON.parse(read("src/ordem.json"));
 const js = "(() => {\n" + order.map(read).join("\n") + "})();\n";
 const template = read("index.html");
 const css = read("src/styles/app.css");
+// A distribuição UMD é incorporada no mesmo arquivo para exportar offline.
+const pdfLibrary = read("node_modules/jspdf/dist/jspdf.umd.min.js").replace(
+  /<\/script/gi,
+  "<\\/script",
+);
+const pdfFonts = Object.fromEntries(
+  ["Regular", "Bold"].map((name) => [
+    name,
+    read("assets/pdf-fonts/" + name + ".base64").replace(/\s/g, ""),
+  ]),
+);
 const html = template
   .replace("<!-- styles -->", () => "<style>" + css + "</style>")
-  .replace("<!-- script -->", () => "<script>" + js + "</script>");
+  .replace(
+    "<!-- script -->",
+    () =>
+      "<script>" +
+      js +
+      "</script><script>" +
+      pdfLibrary +
+      "</script><script>globalThis.cedPdfFonts=" +
+      JSON.stringify(pdfFonts) +
+      ";</script>",
+  );
 fs.mkdirSync(path.join(root, "dist/pwa"), { recursive: true });
 write(
   "dist/Contas-em-Dia-v1.7.0-RC11-Homologacao.html",

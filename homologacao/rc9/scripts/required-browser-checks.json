@@ -22,5 +22,8 @@
   "Quota de armazenamento nativa do IndexedDB",
   "Backup automático com arquivo OPFS real",
   "Importação de backups sintéticos da RC8 e RC9",
-  "Seletor nativo de arquivo para backup automático"
+  "Seletor nativo de arquivo para backup automático",
+  "Relatórios conciliam tela, PDF e CSV offline",
+  "Relatório fixa a revisão e separa filtros de caixa global",
+  "PDF longo, PDF vazio e CSV de volume"
 ]

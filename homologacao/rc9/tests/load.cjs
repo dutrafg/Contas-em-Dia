@@ -5,7 +5,7 @@ const { TextEncoder, TextDecoder } = require('node:util');
 module.exports = function load(path) {
   const source = fs.readFileSync(path, 'utf8').split('<script>')[1].split('</script>')[0];
   const storage = new Map();
-  const auditExports = 'auditAsync,auditSync,initial,validate,formatCents,financialSnapshot,balanceCents,sumCents,usedCents,availableTodayCents,projectedBalanceCents,monthlyExpenseIndex,decimalCents,localISODate,isISODate,value,used,projectedBalance,createWriter';
+  const auditExports = 'auditAsync,auditSync,initial,validate,formatCents,financialSnapshot,balanceCents,sumCents,usedCents,availableTodayCents,projectedBalanceCents,monthlyExpenseIndex,decimalCents,localISODate,isISODate,buildFinancialReport,reportCsv,reportPreset,value,used,projectedBalance,createWriter';
   const context = { webcrypto, crypto: webcrypto, TextEncoder, TextDecoder, btoa, atob,
     structuredClone, DOMException, performance, setTimeout, clearTimeout, console,
     localStorage: {getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,String(v)),

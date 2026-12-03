@@ -12,6 +12,8 @@
   "src/modules/alerts.js",
   "src/core/audit.js",
   "src/core/logger.js",
+  "src/services/report.js",
+  "src/services/report-export.js",
   "src/modules/views.js",
   "src/modules/diagnostic-actions.js",
   "src/modules/category-actions.js",
@@ -19,5 +21,6 @@
   "src/core/storage-audit.js",
   "src/core/commands.js",
   "src/core/regression-audit.js",
+  "src/modules/report-view.js",
   "src/main.js"
 ]
