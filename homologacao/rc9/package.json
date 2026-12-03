@@ -9,7 +9,7 @@
     "format:check": "prettier --check src/modules/finance.js scripts/build.cjs public/sw.js",
     "test:browser": "node tests/e2e/browser.cjs",
     "test:mutation": "node tests/mutation.cjs",
-    "test:coverage": "CED_COVERAGE_SOURCE=1 node --experimental-test-coverage --test-coverage-include=src/modules/finance.js --test tests/finance.test.cjs"
+    "test:coverage": "node --env-file=tests/coverage.env --experimental-test-coverage --test-coverage-include=src/modules/finance.js --test tests/finance.test.cjs"
   },
   "devDependencies": {
     "eslint": "10.16.0",

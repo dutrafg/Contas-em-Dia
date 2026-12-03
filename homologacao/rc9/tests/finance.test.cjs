@@ -121,10 +121,10 @@ check('Cancelamento de centavos fracionários', 'RC8 devolve 3; RC9 rejeita os l
     assert.throws(compute, /Lançamento inválido/);
   }
   for (const invalid of [null,row(NaN),row(Infinity),row(-1),row(0),row(99999999901),row(1,'transferencia'),
-    row(1,'entrada','desconhecido'),row(1,'entrada','realizado','2026-02-29')]) {
+    row(1,'entrada','desconhecido'),row(1,'entrada','realizado','2026-02-29'),{...row(1),date:undefined}]) {
     assert.throws(() => snapshot([invalid]), /Lançamento inválido/);
   }
-  return { rejectedPaths: 6, invalidItemVariants: 9 };
+  return { rejectedPaths: 6, invalidItemVariants: 10 };
 });
 
 if (!baseline) {

@@ -708,13 +708,13 @@
     const date = today2();
     if (date === checkedDay || loadIssue2 || document.querySelector("#editor")?.open || budgetDirty || saving) return;
     try {
+      if (forecastDate < date) forecastDate = date;
       const draft = structuredClone(data);
       const generated = materializeRecurring(draft,date);
       const alerts = collectAlerts(draft,date,{recordEvent:false});
       if (generated || alerts.length) { draft.alertMarkers = data.alertMarkers.slice(); if (!await store(true,draft)) return; }
       else render();
       checkedDay=date;
-      if (forecastDate < date) forecastDate = date;
     } catch(e) { log("core","day_refresh_failed","error",{errorName:e.name}); }
   }
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshDay();});

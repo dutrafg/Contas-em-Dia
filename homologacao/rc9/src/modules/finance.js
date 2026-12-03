@@ -5,6 +5,8 @@ var realized = (data) =>
 // O teto bruto do esquema v1 garante a exatidão de qualquer subtotal e cancelamento.
 function scanLedger(items, visit) {
   let gross = 0;
+  // Vários lançamentos consecutivos podem compartilhar a mesma data civil.
+  let validatedDate = Symbol();
   for (const item of items) {
     if (
       !item ||
@@ -13,10 +15,11 @@ function scanLedger(items, visit) {
       item.cents > MAX_ITEM_CENTS ||
       !TYPES.has(item.type) ||
       !STATUSES.has(item.status) ||
-      !isISODate(item.date)
+      (item.date !== validatedDate && !isISODate(item.date))
     ) {
       throw Error("Lançamento inválido no cálculo financeiro");
     }
+    validatedDate = item.date;
     gross += item.cents;
     if (gross > MAX_GROSS_CENTS)
       throw Error("Total bruto acima do limite de precisão monetária");
