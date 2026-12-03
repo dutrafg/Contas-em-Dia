@@ -48,6 +48,14 @@ function reportPdf(
     format: "a4",
     compress: true,
   });
+  for (const [file, style] of [
+    ["Regular", "normal"],
+    ["Bold", "bold"],
+  ]) {
+    const name = "CedReport-" + file + ".ttf";
+    doc.addFileToVFS(name, globalThis.cedPdfFonts[file]);
+    doc.addFont(name, "CedReport", style);
+  }
   doc.setProperties({
     title: "Contas em Dia - Relatório financeiro",
     creator: "Contas em Dia " + APP_VERSION,
@@ -61,9 +69,9 @@ function reportPdf(
     doc.rect(0, 0, 210, 25, "F");
     doc.setTextColor(255);
     doc.setFontSize(16);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("CedReport", "bold");
     doc.text("Contas em Dia", 14, 11);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("CedReport", "normal");
     doc.setFontSize(10);
     doc.text("Relatório financeiro · " + APP_VERSION, 14, 19);
     doc.setTextColor(24, 46, 42);
@@ -75,10 +83,10 @@ function reportPdf(
     y = 44;
   }
   function sectionLabel(label) {
-    doc.setFont("helvetica", "bold");
+    doc.setFont("CedReport", "bold");
     doc.setFontSize(11);
     doc.text(label, 14, y);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("CedReport", "normal");
     doc.setFontSize(9);
     y += 7;
   }

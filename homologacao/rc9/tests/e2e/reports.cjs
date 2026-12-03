@@ -73,6 +73,10 @@ async function exerciseReports({context,page,url,check,destination}){
         widths.push(width);
         if([390,1440].includes(width)) await page.screenshot({path:path.join(destination,`Relatorios-RC11-${width}.png`),fullPage:true});
       }
+      await page.emulateMedia({colorScheme:'dark'});
+      await page.setViewportSize({width:390,height:900});
+      await page.screenshot({path:path.join(destination,'Relatorios-RC11-390-Escuro.png'),fullPage:true});
+      await page.emulateMedia({colorScheme:'light'});
       return {expected,csvRows:rows.length,csvNetCents:Number(cents),widths,offline:true};
     });
 
