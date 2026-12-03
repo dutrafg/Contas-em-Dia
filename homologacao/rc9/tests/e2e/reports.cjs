@@ -10,7 +10,9 @@ async function restore(page,data){
   await page.waitForFunction(()=>!document.querySelector('#toast')?.classList.contains('show'));
   page.once('dialog',dialog=>dialog.accept());
   await fillBackup(page,data);
-  await page.locator('#toast').filter({hasText:'Backup restaurado'}).waitFor();
+  await page.locator('#toast').filter({hasText:'Backup restaurado'}).waitFor().catch(async error=>{
+    throw new Error(error.message+" · mensagem observada: "+await page.locator('#toast').textContent());
+  });
 }
 
 async function download(page,kind,file){
@@ -109,7 +111,7 @@ async function exerciseReports({context,page,url,check,destination}){
       const big=structuredClone(fixture);
       big.items=Array.from({length:10000},(_,i)=>({...fixture.items[2],id:'relatorio-volume-'+i,
         title:'Linha '+String(i).padStart(5,'0')+' ação e conferência da descrição de tamanho prolongado',
-        cents:1,category:i<180?'Mercado':'Outros'}));
+        cents:1,category:i<180?'Mercado':'Outros',categoryId:fixture.categoryIds[i<180?'Mercado':'Outros']}));
       await restore(page,big);
       await page.locator('nav [data-tab=relatorios]').click();
       await page.locator('#report-filter [name=category]').selectOption('');
