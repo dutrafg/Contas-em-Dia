@@ -219,7 +219,9 @@ function contrast(foreground, background) {
     await filePage.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
     await filePage.goto(url.replace('localhost','127.0.0.1'));
     await filePage.locator('.brand').waitFor();
-    await require('./backup-files.cjs').browserFileBackup({page:filePage,check,waitUntil,addEntry});
+    const {browserFileBackup,compatibleBackups} = require('./backup-files.cjs');
+    await browserFileBackup({page:filePage,check,waitUntil,addEntry});
+    await compatibleBackups({page:filePage,check});
     await filePage.close();
 
     const picker = {name:'Seletor nativo de arquivo para backup automático',

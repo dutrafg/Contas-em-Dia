@@ -13,6 +13,8 @@ const required = [
   'Injeção de falha de persistência: abort',
   'Injeção de falha de persistência: unavailable',
   'Quota de armazenamento nativa do IndexedDB',
+  'Backup automático com arquivo OPFS real',
+  'Importação de backups sintéticos da RC8 e RC9',
   'Seletor nativo de arquivo para backup automático'
 ];
 const unresolved = required.flatMap(name => {

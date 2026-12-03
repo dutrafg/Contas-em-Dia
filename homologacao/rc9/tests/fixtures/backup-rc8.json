@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "abertura",
+      "type": "entrada",
+      "date": "2026-11-30",
+      "cents": 50000,
+      "title": "Sintético abertura",
+      "category": "Outros",
+      "status": "realizado",
+      "categoryId": "6e4edbf5-46ce-42aa-8c5c-fcea7d5844ad"
+    },
+    {
+      "id": "receita",
+      "type": "entrada",
+      "date": "2026-12-03",
+      "cents": 300000,
+      "title": "Sintético receita",
+      "category": "Outros",
+      "status": "realizado",
+      "categoryId": "6e4edbf5-46ce-42aa-8c5c-fcea7d5844ad"
+    },
+    {
+      "id": "mercado",
+      "type": "saida",
+      "date": "2026-12-03",
+      "cents": 17529,
+      "title": "Sintético mercado",
+      "category": "Mercado",
+      "status": "realizado",
+      "categoryId": "2c0a758d-df0a-424f-842b-3098d65d9059"
+    },
+    {
+      "id": "conta",
+      "type": "saida",
+      "date": "2026-12-03",
+      "cents": 45080,
+      "title": "Sintético conta",
+      "category": "Outros",
+      "status": "realizado",
+      "categoryId": "6e4edbf5-46ce-42aa-8c5c-fcea7d5844ad"
+    },
+    {
+      "id": "aporte",
+      "type": "investimento",
+      "date": "2026-12-03",
+      "cents": 30000,
+      "title": "Sintético aporte",
+      "category": "Outros",
+      "status": "realizado",
+      "categoryId": "6e4edbf5-46ce-42aa-8c5c-fcea7d5844ad"
+    }
+  ],
+  "categories": [
+    "Outros",
+    "Mercado",
+    "Cartão de crédito",
+    "Moradia",
+    "Contas",
+    "Transporte",
+    "Saúde",
+    "Lazer",
+    "Salário",
+    "Investimentos"
+  ],
+  "recurring": [],
+  "alertPreferences": {
+    "limits": true,
+    "due": true,
+    "negative": true,
+    "sound": false,
+    "system": false
+  },
+  "alertMarkers": [],
+  "uiPreferences": {
+    "theme": "auto"
+  },
+  "limits": {
+    "Mercado": 0,
+    "Cartão de crédito": 0
+  },
+  "revision": 4,
+  "updatedAt": null,
+  "categoryIds": {
+    "Outros": "6e4edbf5-46ce-42aa-8c5c-fcea7d5844ad",
+    "Mercado": "2c0a758d-df0a-424f-842b-3098d65d9059",
+    "Cartão de crédito": "cd6c661c-3487-45a5-929b-18a880ad8404",
+    "Moradia": "f1d7fd29-0ff6-4c48-89a8-f064480bb03b",
+    "Contas": "08b126e5-26ab-469e-884a-cae7ec38c191",
+    "Transporte": "50a74d51-5b83-4efe-aab6-ef70a53b4fe7",
+    "Saúde": "8be927b0-a4e4-4cd4-aca7-443d88c6bfe4",
+    "Lazer": "d5266012-46ae-419e-8db9-0a1774a332e6",
+    "Salário": "5525e061-4721-4a0a-93a8-eb098521c4a9",
+    "Investimentos": "869a1c74-e8fe-460c-965e-027b09058918"
+  },
+  "limitCentsById": {
+    "2c0a758d-df0a-424f-842b-3098d65d9059": 0,
+    "cd6c661c-3487-45a5-929b-18a880ad8404": 0
+  }
+}
