@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 RC13
+
+- Registra posição inicial, aporte, rendimento creditado, resgate líquido e meta vinculada.
+- Concilia transferências em uma única revisão e preserva aportes históricos.
+- Distingue resgates de receitas externas nos relatórios.
+
 ## 1.7.0 RC12
 
 - Adiciona tetos semanais opcionais, histórico de três meses e restante real, inclusive negativo.

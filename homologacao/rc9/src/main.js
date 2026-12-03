@@ -9,6 +9,7 @@
   if(channel)channel.onmessage=()=>toast("Dados alterados em outra aba. Recarregue antes de salvar.");
   var loadIssue2 = getLoadIssue();
   var tab = "resumo";
+  const portfolioState={account:null,event:null,page:0};
   const [reportFirst,reportLast] = reportPreset("monthly",today2());
   const reportState={options:{mode:"monthly",first:reportFirst,last:reportLast,cutoff:today2()},
     report:null,page:0,balancePage:0,includeEntries:true};
@@ -200,8 +201,9 @@
     }
     try {
       const recoveryNotice = loadIssue2 ? `<section class="panel load-warning" role="alert"><strong>Seus dados locais precisam ser recuperados</strong><p>O aplicativo guardou uma c\xF3pia original e bloqueou novas grava\xE7\xF5es para proteg\xEA-la. Baixe essa c\xF3pia ou importe um backup v\xE1lido em Ajustes.</p><div class="actions"><button id="download-corrupt" class="secondary" ${loadIssue2.backupAvailable ? "" : "disabled"}>Baixar c\xF3pia original</button><button class="primary" data-tab="ajustes">Abrir Ajustes</button></div></section>` : "";
-      app.innerHTML = `<header><div class="brand"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="var(--accent)"/><path d="M14 25.5l7 7L34.5 16.5" fill="none" stroke="var(--on-brand)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><strong>Contas em Dia</strong><small>v${APP_VERSION}</small></div></div><span class="connectivity ${navigator.onLine ? "online" : "offline"}" id="online">${navigator.onLine ? "\u25CF Online" : "\u25CF Offline"}</span></header>${recoveryNotice}<div class="layout">${nav()}<main>${activeAlerts.length ? `<button class="alert-notice" id="show-alerts">${activeAlerts.length === 1 ? "1 item pede aten\xE7\xE3o" : `${activeAlerts.length} itens pedem aten\xE7\xE3o`} \xB7 ver Resumo</button>` : ""}${tab === "resumo" ? summary() : tab === "lancamentos" ? entries() : tab === "agenda" ? calendar() : tab === "limites" ? limits() : tab === "relatorios" ? reportView(reportState,data.categories) : settings()}</main></div><dialog id="editor" aria-labelledby="editor-title">${form()}</dialog>`;
+      app.innerHTML = `<header><div class="brand"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 48 48"><rect width="48" height="48" rx="14" fill="var(--accent)"/><path d="M14 25.5l7 7L34.5 16.5" fill="none" stroke="var(--on-brand)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><strong>Contas em Dia</strong><small>v${APP_VERSION}</small></div></div><span class="connectivity ${navigator.onLine ? "online" : "offline"}" id="online">${navigator.onLine ? "\u25CF Online" : "\u25CF Offline"}</span></header>${recoveryNotice}<div class="layout">${nav()}<main>${activeAlerts.length ? `<button class="alert-notice" id="show-alerts">${activeAlerts.length === 1 ? "1 item pede aten\xE7\xE3o" : `${activeAlerts.length} itens pedem aten\xE7\xE3o`} \xB7 ver Resumo</button>` : ""}${tab === "resumo" ? summary() : tab === "lancamentos" ? entries() : tab === "agenda" ? calendar() : tab === "limites" ? limits() : tab === "relatorios" ? reportView(reportState,data.categories) : tab === "investimentos" ? portfolioView(data,today2(),portfolioState) : settings()}</main></div><dialog id="editor" aria-labelledby="editor-title">${form()}</dialog>`;
       bind();
+      bindPortfolio(portfolioState,{data:()=>data,store,render,toast});
       bindReport(reportState,{today:today2,render,toast,readSnapshot:async()=>{
         if (getLoadIssue()) throw Error("Recupere os dados locais antes de gerar o relatório.");
         const snapshot = storageMode === "indexeddb" ? await readFinancialCurrent() : read();
@@ -232,6 +234,9 @@
     toastTimer = setTimeout(() => e?.classList.remove("show"), 3500);
   }
   function open(id = null, date = null) {
+    if (id && data.items.find(item=>item.id===id)?.portfolioEventId)
+      return toast("Edite esta transferência em Investimentos.");
+
     log("ui", "editor_opened", "info", { edit: !!id });
     editId = id;
     if (date) selected = date;

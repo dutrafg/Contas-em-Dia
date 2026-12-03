@@ -92,6 +92,7 @@ function financialRange(data, date, firstDay, lastDay, forecastDate, onPeriod) {
     entrada: 0,
     saida: 0,
     investimento: 0,
+    resgate: 0,
     categories: new Map(),
   };
   scanLedger(data.items, (item, delta) => {
@@ -102,14 +103,15 @@ function financialRange(data, date, firstDay, lastDay, forecastDate, onPeriod) {
     if (item.date <= date) snapshot.available += delta;
     if (item.date < firstDay) snapshot.opening += delta;
     if (!within) return;
-    snapshot[item.type] += item.cents;
+    snapshot[reportedType(item)] += item.cents;
     addMonthlyExpense(snapshot.categories, item);
   });
   snapshot.closing =
     snapshot.opening +
     snapshot.entrada -
     snapshot.saida -
-    snapshot.investimento;
+    snapshot.investimento +
+    snapshot.resgate;
   return snapshot;
 }
 
@@ -144,4 +146,11 @@ function monthlyExpenseIndex(data, month) {
     }
   });
   return totals;
+}
+
+// Um resgate é entrada de caixa, porém pertence à categoria contábil de transferência.
+function reportedType(item) {
+  return item.portfolioEventId && item.type === "entrada"
+    ? "resgate"
+    : item.type;
 }

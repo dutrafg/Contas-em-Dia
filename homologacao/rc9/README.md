@@ -1,6 +1,6 @@
-# Contas em Dia 1.7.0 RC12
+# Contas em Dia 1.7.0 RC13
 
-Candidata de orçamento semanal e mensal baseada na RC11 de relatórios. Use Node.js 24.
+Candidata de investimentos baseada na RC12. Use Node.js 24.
 
 ## Build e testes
 

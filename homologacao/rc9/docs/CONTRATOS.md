@@ -32,3 +32,9 @@ O limite mensal usa o mês civil da data local. A semana vai de segunda a doming
 A migração usa a chave localStorage da mesma origem somente se ainda não existir estado transacional. O original permanece intocado. O teste cria lançamentos, parcelas e série na build histórica e compara todos os campos preexistentes após importar na RC12 e reabrir. O rollback para a build histórica na mesma origem abre o estado original, sem alterações posteriores da candidata. Exporte o estado atual antes de decidir sobre migração em direção inversa. Sistemas anteriores não divulgam os tetos semanais; o rollback não equivale à edição com suporte completo dessas extensões.
 
 O PDF identifica caracteres fora da fonte com seu ponto de código, por exemplo [U+1F9EA], e inclui aviso quando há substituição. O CSV retém o texto em UTF-8.
+
+## Carteira RC13
+
+O schema de backup v1 aceita um sublivro opcional portfolio.version 1. Posição inicial e rendimento realizado aumentam a posição sem tocar no caixa. Aporte vincula uma saída de caixa do tipo investimento. Resgate líquido vincula uma entrada de caixa identificada separadamente de receita externa no relatório. Cada transferência tem duas partes, gravadas juntas na mesma revisão. Alterações são transacionais, sujeitas a revisão concorrente, validação de vínculo e histórico de desfazer já existente no repositório. A posição não pode ficar negativa em nenhum ponto da ordenação por data e ordem de registro no mesmo dia. A meta é referência de planejamento e não aumenta o patrimônio.
+
+Aportes legados permanecem no histórico de caixa. Não são migrados automaticamente para posições patrimoniais porque a origem já consolidada é desconhecida. Para início do acompanhamento, registre o saldo da posição na data. O rótulo CDB 100% CDI é uma descrição manual. Não há cálculo de CDI, IR, IOF, taxas estimadas ou conexão bancária. O valor de resgate registrado é o líquido.

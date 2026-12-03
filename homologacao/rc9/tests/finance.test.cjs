@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const load = require('./load.cjs');
 
-const html = process.env.CED_MUTATION_HTML || process.env.CED_BASELINE || path.join(__dirname, '../dist/Contas-em-Dia-v1.7.0-RC12-Homologacao.html');
+const html = process.env.CED_MUTATION_HTML || process.env.CED_BASELINE || path.join(__dirname, '../dist/Contas-em-Dia-v1.7.0-RC13-Homologacao.html');
 const api = load(html);
 const baseline = !!process.env.CED_BASELINE;
 const audits = [];
@@ -32,14 +32,14 @@ function check(name, assertions, run) {
   });
 }
 
-check('Diagnóstico RC8 reproduzido e regressões RC10', '319 ou 325 OK, 5 informativos, zero falhas; auditoria assíncrona sem falhas', async () => {
+check('Diagnóstico RC8 reproduzido e regressões RC10', '319 ou 326 OK, 5 informativos, zero falhas; auditoria assíncrona sem falhas', async () => {
   const sync = api.auditSync(api.validate(api.initial()));
   const asyncChecks = await api.auditAsync(api.validate(api.initial()));
   audits.push({ name: 'auditSync', checks: sync }, { name: 'auditAsync', checks: asyncChecks });
-  assert.equal(sync.filter(x => x.status === 'ok').length, baseline ? 319 : 325);
+  assert.equal(sync.filter(x => x.status === 'ok').length, baseline ? 319 : 326);
   assert.equal(sync.filter(x => x.status === 'info').length, 5);
   assert.equal(asyncChecks.filter(x => x.status === 'fail').length, 0);
-  assert.equal(asyncChecks.filter(x => x.status === 'ok').length, baseline ? 329 : 335);
+  assert.equal(asyncChecks.filter(x => x.status === 'ok').length, baseline ? 329 : 336);
   return { sync: sync.length, async: asyncChecks.length };
 });
 

@@ -527,7 +527,7 @@
         options.loadIssue ? options.loadIssue.backupAvailable ? "Dados protegidos; c\xF3pia original dispon\xEDvel para recupera\xE7\xE3o" : "Dados protegidos; n\xE3o foi poss\xEDvel guardar a c\xF3pia original" : "Nenhuma falha de leitura detectada"
       )
     );
-    return checks.concat(auditRegression(),auditRC3(),auditRC4(),auditRC5(),auditRC6(),auditRC7(),auditRC8(),auditRC9(),auditRC10(),auditReports(),auditBudget());
+    return checks.concat(auditRegression(),auditRC3(),auditRC4(),auditRC5(),auditRC6(),auditRC7(),auditRC8(),auditRC9(),auditRC10(),auditReports(),auditBudget(),auditPortfolio());
   }
   function auditScreens(screens, parser = new DOMParser()) {
     const checks = [];

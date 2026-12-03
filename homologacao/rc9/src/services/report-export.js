@@ -161,6 +161,7 @@ function reportPdf(
     ["Entradas", "entrada"],
     ["Despesas", "saida"],
     ["Aportes", "investimento"],
+    ...(report.totals.resgate ? [["Resgates", "resgate"]] : []),
     ["Fechamento", "closing"],
   ]) {
     line(label, money(report.totals[key]));
