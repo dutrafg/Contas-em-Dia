@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 RC11 — candidata de relatórios
+
+- Cria consultas mensal, anual e personalizada em revisão persistida, com caixa global, previsão, categorias, evolução diária e lançamentos filtrados.
+- Adiciona CSV UTF-8 com proteção contra fórmulas e PDF A4 com paginação local.
+- Mantém a implementação em uma branch independente enquanto o seletor externo aguarda homologação.
+
 ## 1.7.0 RC10
 
 - Distingue quota excedida, transação abortada e armazenamento indisponível, mantendo exportação manual disponível depois de uma falha que não fechou a sessão.

@@ -32,14 +32,14 @@ function check(name, assertions, run) {
   });
 }
 
-check('Diagnóstico RC8 reproduzido e regressões RC10', '319 ou 323 OK, 5 informativos, zero falhas; auditoria assíncrona sem falhas', async () => {
+check('Diagnóstico RC8 reproduzido e regressões RC10', '319 ou 324 OK, 5 informativos, zero falhas; auditoria assíncrona sem falhas', async () => {
   const sync = api.auditSync(api.validate(api.initial()));
   const asyncChecks = await api.auditAsync(api.validate(api.initial()));
   audits.push({ name: 'auditSync', checks: sync }, { name: 'auditAsync', checks: asyncChecks });
-  assert.equal(sync.filter(x => x.status === 'ok').length, baseline ? 319 : 323);
+  assert.equal(sync.filter(x => x.status === 'ok').length, baseline ? 319 : 324);
   assert.equal(sync.filter(x => x.status === 'info').length, 5);
   assert.equal(asyncChecks.filter(x => x.status === 'fail').length, 0);
-  assert.equal(asyncChecks.filter(x => x.status === 'ok').length, baseline ? 329 : 333);
+  assert.equal(asyncChecks.filter(x => x.status === 'ok').length, baseline ? 329 : 334);
   return { sync: sync.length, async: asyncChecks.length };
 });
 

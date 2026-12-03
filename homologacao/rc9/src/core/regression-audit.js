@@ -198,3 +198,17 @@
       }, "Mensagens de erro direcionam a recuperação", "Mensagem de recuperação incorreta")
     ];
   }
+
+  // Compara o fechamento de relatório com um resultado sintético conhecido.
+  function auditReports() {
+    const data = {items:[
+      {id:"qa1",title:"Entrada",date:"2026-12-01",cents:100,type:"entrada",status:"realizado",category:"Outros"},
+      {id:"qa2",title:"Aporte",date:"2026-12-02",cents:29,type:"investimento",status:"realizado",category:"Outros"},
+      {id:"qa3",title:"Previsão",date:"2026-12-03",cents:1,type:"saida",status:"previsto",category:"Outros"}
+    ],revision:1};
+    return [check("relatorios","RC11 concilia fechamento e previsão",()=>{
+      const r = buildFinancialReport(data,{first:"2026-12-01",last:"2026-12-31",cutoff:"2026-12-03"});
+      return r.totals.closing===71 && r.totals.projected===70 &&
+        r.totals.investimento===29 && r.rows.length===3;
+    },"Centavos conciliados","Divergência no relatório")];
+  }

@@ -20,7 +20,7 @@ const server = http.createServer((req,res) => {
   res.writeHead(200, {'Content-Type':types[name],'Cache-Control':'no-cache'});
   const file = fs.readFileSync(path.join(base,name));
   if (servedBuild === 'update' && name === 'index.html') {
-    res.end(file.toString().replaceAll('1.7.0-rc.11','1.7.0-rc.12-preview'));
+    res.end(file.toString().replaceAll('1.7.0-rc.11.relatorios','1.7.0-rc.12-preview'));
   } else if (servedBuild === 'update' && name === 'sw.js') {
     res.end(file.toString().replace(/(const CACHE = PREFIX \+ ["'][a-f0-9]+)(["'])/, '$1-update-fixture$2'));
   } else {
@@ -80,10 +80,10 @@ function contrast(foreground, background) {
     page.on('pageerror',error => errors.push(error.message));
     // O relógio fixa a data do fixture sem alterar o armazenamento ou as respostas do servidor.
     await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.11 e saldo vazio', async () => {
+    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.11.relatorios e saldo vazio', async () => {
       await page.goto(url);
       await page.locator('.brand small').waitFor();
-      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.11');
+      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.11.relatorios');
       assert.match(await page.locator('.balance-grid .highlight strong').innerText(), /0,00/);
       return { route: new URL(page.url()).pathname, version: await page.locator('.brand small').innerText() };
     });
@@ -206,8 +206,8 @@ function contrast(foreground, background) {
         assert.match(await page.locator('.highlight strong').innerText(), /2\.573,92/);
       };
       await apply('update','v1.7.0-rc.12-preview');
-      await apply('rc10','v1.7.0-rc.11');
-      return { heldForConfirmation:true, rollback:'v1.7.0-rc.11', revisionBefore:snapshot,
+      await apply('rc10','v1.7.0-rc.11.relatorios');
+      return { heldForConfirmation:true, rollback:'v1.7.0-rc.11.relatorios', revisionBefore:snapshot,
         balance:await page.locator('.highlight strong').innerText() };
     });
     await check('Erros de JavaScript no navegador', 'Sem exceções não tratadas durante os fluxos', () => {
@@ -226,6 +226,14 @@ function contrast(foreground, background) {
     await browserFileBackup({page:filePage,check,waitUntil,addEntry});
     await compatibleBackups({page:filePage,check});
     await filePage.close();
+
+    const reportsContext=await browser.newContext({locale:'pt-BR',timezoneId:'America/Sao_Paulo'});
+    const reportsPage=await reportsContext.newPage();
+    await reportsPage.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+    await reportsPage.goto(url);
+    await reportsPage.locator('.brand').waitFor();
+    await require('./reports.cjs').exerciseReports({context:reportsContext,page:reportsPage,url,check,destination});
+    await reportsContext.close();
 
     const picker = {name:'Seletor nativo de arquivo para backup automático',
       expected:'Somente arquivo sintético autorizado, gravado e relido após nova alteração.'};

@@ -15,3 +15,10 @@
 | Investimentos | O registro existente é um aporte e reduz o caixa uma vez. Posição pré-existente, resgate e rendimento aguardam P5 |
 
 O limite bruto garante a precisão de qualquer subtotal de um subconjunto em Number. O oráculo avalia as regras em BigInt com filtros independentes. A regressão de formatação testa a faixa aceita pela função, que é maior que o limite bruto do esquema.
+
+## Relatórios da linha candidata RC11
+
+- Uma consulta lê uma revisão persistida em uma transação de leitura. Filtros e downloads ficam vinculados a essa mesma revisão até a próxima consulta. O modelo não grava no livro.
+- O intervalo inicial/final é inclusivo. Caixa realizado e categorias de despesas são globais para o período. Os filtros de categoria, tipo e situação afetam a tabela, o CSV e os subtotais filtrados. A projeção usa todos os lançamentos acumulados até o corte inclusivo, inclusive anteriores ao período exibido. Dias sem movimento mantêm o saldo anterior.
+- CSV UTF-8 com BOM, ponto e vírgula, datas ISO, fluxo decimal com vírgula e sinal de caixa. Exporta somente lançamentos filtrados. Textos são delimitados por aspas, com aspas internas duplicadas. Prefixo apóstrofo neutraliza células que podem iniciar fórmula; eventual reimportação deverá tratar deliberadamente a representação. Esta versão não importa CSV de relatórios.
+- PDF A4 local com revisão, versão, período, filtros, corte, categorias e lançamentos opcionais. A biblioteca jsPDF 4.2.1 (MIT) está fixada no lockfile e incorporada ao HTML único. Emissão vetorial de texto e linhas sem passagem de HTML arbitrário, sem CDN e sem chamadas de rede. A fonte padrão cobre português e caracteres ocidentais; conjuntos complexos de Unicode e outros leitores estão fora da comprovação atual.

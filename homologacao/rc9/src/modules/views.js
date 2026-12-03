@@ -20,6 +20,7 @@
         ["lancamentos", "Lan\xE7amentos"],
         ["agenda", "Agenda"],
         ["limites", "Limites"],
+        ["relatorios", "Relatórios"],
         ["ajustes", "Ajustes"]
       ].map(
         ([id, label]) => `<button data-tab="${id}" class="${tab2 === id ? "active" : ""}" ${tab2 === id ? 'aria-current="page"' : ""}>${label}</button>`
