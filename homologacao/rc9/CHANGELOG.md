@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.7.0 RC9
+
+- Centraliza as regras de sinal e validação do motor financeiro. Cada lançamento respeita a faixa do esquema v1 antes de entrar no cálculo e o bruto limita a faixa de subtotais.
+- Formata centavos no padrão brasileiro com fração extraída do inteiro.
+- Preserva a projeção anterior ao rejeitar uma data fora da faixa do aplicativo.
+- Corrige o contraste do título auxiliar usando a cor de destaque do tema.
+- Reconstrói fontes do HTML RC8 e gera HTML único e PWA a partir da mesma fonte.
+- Adiciona ícones PNG e cache de prévia versionado por conteúdo e escopo, com confirmação de atualização.
+- Acrescenta verificações ao diagnóstico e suíte independente com oráculo BigInt, mutação e Chromium.

@@ -1,0 +1,3 @@
+0ba6a4d46b9008907de1a407d62eb71e90b30b102c1ae76dcc95b8a1d49f560a  Contas-em-Dia-v1.7.0-RC8-Homologacao.html
+9f0473214c901ba9a0f4db6a2f0676538c98b81205b7eeb4b8ede6b61ef3b7b7  Contas-em-Dia-Padrao-de-Engenharia-e-Qualidade.md
+cb4bc5d820a12af170a6794b251ce007dde127ee6704df2ba1d24c54ccc99fb5  Contas-em-Dia-RC8-Evidencias.json
