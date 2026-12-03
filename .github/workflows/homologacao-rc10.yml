@@ -37,7 +37,7 @@ jobs:
         if: always()
         run: |
           if test -d dist/pwa; then (cd dist/pwa && zip -qr ../Contas-em-Dia-RC10-PWA-Preview.zip .); fi
-          git archive --format=zip --output=dist/Contas-em-Dia-RC10-Fontes.zip HEAD homologacao/rc9 .github/workflows/homologacao-rc10.yml
+          git -C ../.. archive --format=zip --output="$PWD/dist/Contas-em-Dia-RC10-Fontes.zip" HEAD homologacao/rc9 .github/workflows/homologacao-rc10.yml
           (cd dist && sha256sum *.html *.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v7
         if: always()
