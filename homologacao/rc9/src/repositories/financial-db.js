@@ -51,7 +51,7 @@
     return new Promise((resolve,reject)=>{
       const tx=connection.transaction(['state','history','items','recurring'],mode);
       const state=tx.objectStore('state'),history=tx.objectStore('history'),items=tx.objectStore('items'),recurring=tx.objectStore('recurring');let output,failure;
-      tx.oncomplete=()=>resolve(output);tx.onabort=()=>reject(failure||tx.error||Error('Transação cancelada'));tx.onerror=()=>{};
+      tx.oncomplete=()=>resolve(output);tx.onabort=()=>reject(failure||tx.error || new DOMException('Transação cancelada', 'AbortError'));tx.onerror=()=>{};
       const reqs=[state.get('head'),state.get('current'),items.getAll(),recurring.getAll()];let ready=0;
       const run=()=>{if(++ready!==reqs.length)return;try{
         const [head,legacy,rows,series]=reqs.map(q=>q.result);

@@ -1,4 +1,4 @@
-// Gera o HTML único e a distribuição offline, com a mesma fonte RC9.
+// Gera o HTML único e a distribuição offline, com a mesma fonte RC10.
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -15,7 +15,7 @@ const html = template
   .replace("<!-- script -->", () => "<script>" + js + "</script>");
 fs.mkdirSync(path.join(root, "dist/pwa"), { recursive: true });
 write(
-  "dist/Contas-em-Dia-v1.7.0-RC9-Homologacao.html",
+  "dist/Contas-em-Dia-v1.7.0-RC10-Homologacao.html",
   html.replace("<!-- manifest -->", ""),
 );
 const pwa = html.replace(

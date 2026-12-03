@@ -185,3 +185,16 @@
       }, "Itens inválidos rejeitados", "Agregação inválida")
     ];
   }
+
+  // Verifica a resposta pública ao conjunto de falhas de armazenamento.
+  function auditRC10() {
+    return [
+      check("armazenamento", "RC10 mensagens de escrita sem detalhes internos", () => {
+        const message = name => financialSaveMessage(new DOMException("detalhe interno", name));
+        return message("QuotaExceededError").includes("espaço") &&
+          message("AbortError").includes("interrompida") &&
+          message("InvalidStateError").includes("indisponível") &&
+          !message("UnknownError").includes("detalhe interno");
+      }, "Mensagens de erro direcionam a recuperação", "Mensagem de recuperação incorreta")
+    ];
+  }
