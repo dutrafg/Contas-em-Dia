@@ -57,10 +57,9 @@
       alerts.push(operationalAlert("backup"));
     return alerts.filter(Boolean);
   }
-  async function store(refresh = true, candidate = data, restore = false) {
+  async function store(refresh, candidate, restore = false) {
     if(saving){toast("Aguarde a gravação atual.");return false;}
     saving=true;
-    const previousData=data;
     try {
     let newAlerts;
     try {
@@ -70,10 +69,9 @@
       storageFailure = false;
       loadIssue2=getLoadIssue();
     } catch(e) {
-      if(candidate === data) data=previousData;
       loadIssue2=getLoadIssue(); storageFailure=true;
       log("store","command_failed","error",{errorName:e.name});
-      toast(e.message || "Não foi possível salvar os dados");
+      toast(financialSaveMessage(e));
       return false;
     }
     try {

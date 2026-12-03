@@ -212,3 +212,18 @@
     return save(data2, false);
   }
 
+
+  // Traduz falhas de armazenamento e evita mostrar detalhes internos do navegador.
+  function financialSaveMessage(error) {
+    switch (error?.name) {
+      case "QuotaExceededError":
+        return "Sem espaço disponível para salvar. As alterações não foram gravadas.";
+      case "AbortError":
+        return "A gravação foi interrompida. Tente novamente.";
+      case "InvalidStateError":
+      case "UnknownError":
+        return "O armazenamento financeiro está indisponível. Baixe um backup em Ajustes antes de recarregar.";
+      default:
+        return error?.message || "Não foi possível salvar os dados.";
+    }
+  }

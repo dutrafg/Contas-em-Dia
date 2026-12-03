@@ -7,7 +7,7 @@ const base = path.resolve(__dirname, '../../dist/pwa');
 const destination = path.resolve(process.env.CED_BROWSER_EVIDENCE || 'browser-results');
 fs.mkdirSync(destination, {recursive:true});
 const evidence = { checks: [], browser: null };
-let servedBuild = 'rc9';
+let servedBuild = 'rc10';
 const server = http.createServer((req,res) => {
   const name = new URL(req.url,'http://localhost').pathname.replace(/^\/Contas-em-Dia\//,'') || 'index.html';
   const types = {'index.html':'text/html; charset=utf-8','sw.js':'application/javascript',
@@ -17,7 +17,7 @@ const server = http.createServer((req,res) => {
   res.writeHead(200, {'Content-Type':types[name],'Cache-Control':'no-cache'});
   const file = fs.readFileSync(path.join(base,name));
   if (servedBuild === 'update' && name === 'index.html') {
-    res.end(file.toString().replaceAll('1.7.0-rc.9','1.7.0-rc.10-preview'));
+    res.end(file.toString().replaceAll('1.7.0-rc.10','1.7.0-rc.11-preview'));
   } else if (servedBuild === 'update' && name === 'sw.js') {
     res.end(file.toString().replace(/(const CACHE = PREFIX \+ ["'][a-f0-9]+)(["'])/, '$1-update-fixture$2'));
   } else {
@@ -77,10 +77,10 @@ function contrast(foreground, background) {
     page.on('pageerror',error => errors.push(error.message));
     // O relógio fixa a data do fixture sem alterar o armazenamento ou as respostas do servidor.
     await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.9 e saldo vazio', async () => {
+    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.10 e saldo vazio', async () => {
       await page.goto(url);
       await page.locator('.brand small').waitFor();
-      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.9');
+      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.10');
       assert.match(await page.locator('.balance-grid .highlight strong').innerText(), /0,00/);
       return { route: new URL(page.url()).pathname, version: await page.locator('.brand small').innerText() };
     });
@@ -158,7 +158,7 @@ function contrast(foreground, background) {
         }));
         assert.equal(menu.fullyVisible,true,`menu cortado ou alvo pequeno em ${width}px`);
         widths.push({width,actual,...menu});
-        if(width===390 || width===1440) await page.screenshot({path:path.join(destination,`Resumo-RC9-${width}.png`),fullPage:true});
+        if(width===390 || width===1440) await page.screenshot({path:path.join(destination,`Resumo-RC10-${width}.png`),fullPage:true});
       }
       await page.locator('#new').focus();
       await page.keyboard.press('Enter');
@@ -202,51 +202,25 @@ function contrast(foreground, background) {
         await waitUntil(async()=>await page.locator('.brand small').textContent({timeout:3000})===expected);
         assert.match(await page.locator('.highlight strong').innerText(), /2\.573,92/);
       };
-      await apply('update','v1.7.0-rc.10-preview');
-      await apply('rc9','v1.7.0-rc.9');
-      return { heldForConfirmation:true, rollback:'v1.7.0-rc.9', revisionBefore:snapshot,
+      await apply('update','v1.7.0-rc.11-preview');
+      await apply('rc10','v1.7.0-rc.10');
+      return { heldForConfirmation:true, rollback:'v1.7.0-rc.10', revisionBefore:snapshot,
         balance:await page.locator('.highlight strong').innerText() };
     });
     await check('Erros de JavaScript no navegador', 'Sem exceções não tratadas durante os fluxos', () => {
       assert.deepEqual(errors,[]);
       return errors;
     });
-    const quota = { name:'Quota física do IndexedDB', expected:'Gravação sintética além da quota é abortada.' };
-    evidence.checks.push(quota);
-    const client = await context.newCDPSession(page);
-    const origin = new URL(url).origin;
-    try {
-      await client.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:1});
-      const metrics = await client.send('Storage.getUsageAndQuota',{origin});
-      const {exportData, fillBackup} = require('./flows.cjs');
-      const before = await exportData(page);
-      const extra = Array.from({length:300},(_,i)=>({
-        id:'quota-fixture-'+i,title:'Registro sintético '+i,date:'2026-12-03',type:'saida',
-        category:'Outros',status:'previsto',cents:1,
-        notes:Array.from({length:400},(_,j)=>String.fromCharCode(32+((i*31+j*17)%90))).join('')
-      }));
-      await page.evaluate(()=>document.querySelector('#toast').textContent='');
-      page.once('dialog',dialog=>dialog.accept());
-      await fillBackup(page,{...before,items:[...before.items,...extra]});
-      await waitUntil(async()=>!!await page.locator('#toast').innerText());
-      const message = await page.locator('#toast').innerText();
-      const saved = (await exportData(page)).revision !== before.revision;
-      quota.observed = {reportedQuota:metrics.quota,overrideActive:metrics.overrideActive, message, saved};
-      if (saved) {
-        quota.status = 'bloqueado';
-        quota.reason = 'O override CDP não induziu falha de gravação nesse Chromium.';
-      } else {
-        assert.match(message,/quota|storage|space|armazen|disk|internal error/i);
-        quota.status = 'aprovado';
-      }
-    } catch (error) {
-      quota.status = 'falhou';
-      quota.observed = error.message;
-      process.exitCode = 1;
-    } finally {
-      await client.send('Storage.overrideQuotaForOrigin',{origin}).catch(()=>{});
-      await client.detach();
-    }
+    const {injectedFailures,nativeQuota} = require('./persistence.cjs');
+    await injectedFailures({page,check});
+    await nativeQuota({page,context,url,evidence});
+    // A origem alternativa mantém a fixture OPFS fora do teste de quota e da sessão principal.
+    const filePage = await context.newPage();
+    await filePage.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
+    await filePage.goto(url.replace('localhost','127.0.0.1'));
+    await filePage.locator('.brand').waitFor();
+    await require('./backup-files.cjs').browserFileBackup({page:filePage,check,waitUntil,addEntry});
+    await filePage.close();
 
     const picker = {name:'Seletor nativo de arquivo para backup automático',
       expected:'Somente arquivo sintético autorizado, gravado e relido após nova alteração.'};

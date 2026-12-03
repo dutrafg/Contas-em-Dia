@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 RC10
+
+- Distingue quota excedida, transação abortada e armazenamento indisponível, mantendo exportação manual disponível depois de uma falha que não fechou a sessão.
+- Aborta a gravação pendente no arquivo anterior se o vínculo mudar antes da confirmação.
+- Verifica rejeição nativa de quota, falhas injetadas, estado persistido e exportação após recarregar.
+- Separa o sucesso técnico dos testes do gate obrigatório de homologação.
+
 ## 1.7.0 RC9
 
 - Centraliza as regras de sinal e validação do motor financeiro. Cada lançamento respeita a faixa do esquema v1 antes de entrar no cálculo e o bruto limita a faixa de subtotais.

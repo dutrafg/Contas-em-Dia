@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const load = require('./load.cjs');
 
-const html = process.env.CED_MUTATION_HTML || process.env.CED_BASELINE || path.join(__dirname, '../dist/Contas-em-Dia-v1.7.0-RC9-Homologacao.html');
+const html = process.env.CED_MUTATION_HTML || process.env.CED_BASELINE || path.join(__dirname, '../dist/Contas-em-Dia-v1.7.0-RC10-Homologacao.html');
 const api = load(html);
 const baseline = !!process.env.CED_BASELINE;
 const audits = [];
@@ -32,14 +32,14 @@ function check(name, assertions, run) {
   });
 }
 
-check('Diagnóstico RC8 reproduzido e regressões RC9', '319 ou 322 OK, 5 informativos, zero falhas; auditoria assíncrona sem falhas', async () => {
+check('Diagnóstico RC8 reproduzido e regressões RC10', '319 ou 323 OK, 5 informativos, zero falhas; auditoria assíncrona sem falhas', async () => {
   const sync = api.auditSync(api.validate(api.initial()));
   const asyncChecks = await api.auditAsync(api.validate(api.initial()));
   audits.push({ name: 'auditSync', checks: sync }, { name: 'auditAsync', checks: asyncChecks });
-  assert.equal(sync.filter(x => x.status === 'ok').length, baseline ? 319 : 322);
+  assert.equal(sync.filter(x => x.status === 'ok').length, baseline ? 319 : 323);
   assert.equal(sync.filter(x => x.status === 'info').length, 5);
   assert.equal(asyncChecks.filter(x => x.status === 'fail').length, 0);
-  assert.equal(asyncChecks.filter(x => x.status === 'ok').length, baseline ? 329 : 332);
+  assert.equal(asyncChecks.filter(x => x.status === 'ok').length, baseline ? 329 : 333);
   return { sync: sync.length, async: asyncChecks.length };
 });
 
@@ -108,7 +108,7 @@ check('Formatação PT-BR exata', 'máximo seguro ,91; -1 centavo com sinal; ent
   return { maximum, negativeCent: api.formatCents(-1), statusDefect: baseline ? 'reproduzido' : 'corrigido' };
 });
 
-check('Cancelamento de centavos fracionários', 'RC8 devolve 3; RC9 rejeita os lançamentos', () => {
+check('Cancelamento de centavos fracionários', 'RC8 devolve 3; RC10 rejeita os lançamentos', () => {
   if (baseline) {
     const observed = snapshot([row(1.25),row(1.75)]).available;
     assert.equal(observed,3);
@@ -158,3 +158,13 @@ if (!baseline) {
 process.on('exit', () => {
   if (process.env.CED_EVIDENCE) fs.writeFileSync(process.env.CED_EVIDENCE, JSON.stringify(report, null, 2) + '\n');
 });
+
+if (!baseline) {
+  check('Adaptadores de reais preservam semântica', 'Exibe R$ 0,29 de gasto, R$ 0,01 por item e previsão de -R$ 0,30', () => {
+    const items = [row(29,'saida'),row(1,'saida','previsto')];
+    assert.equal(api.value(items[1]),0.01);
+    assert.equal(api.used({items},'Mercado','2026-12'),0.29);
+    assert.equal(api.projectedBalance({items},'2026-12-03'),-0.30);
+    return {usedReais:0.29, projectedReais:-0.30};
+  });
+}

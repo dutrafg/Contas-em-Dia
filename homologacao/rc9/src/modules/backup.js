@@ -32,24 +32,24 @@
       };
     });
   }
+  // Só confirma o vínculo após o commit da transação que guarda o seletor.
   async function handleSet(handle) {
-    const d = await db();
-    return new Promise((resolve, reject) => {
-      const t = d.transaction("settings", "readwrite");
-      t.objectStore("settings").put(handle, HANDLE);
-      t.oncomplete = () => {
-        d.close();
-        log("backup", "linked");
-        resolve();
-      };
-      t.onerror = () => {
-        d.close();
-        log("backup", "link_save_failed", "error", {
-          errorName: t.error?.name || "Error"
-        });
-        reject(t.error);
-      };
-    });
+    const connection = await db();
+    try {
+      await new Promise((resolve, reject) => {
+        const transaction = connection.transaction("settings", "readwrite");
+        transaction.oncomplete = resolve;
+        transaction.onabort = () => reject(transaction.error ||
+          new DOMException("Vínculo cancelado", "AbortError"));
+        transaction.objectStore("settings").put(handle, HANDLE);
+      });
+      log("backup", "linked");
+    } catch (error) {
+      log("backup", "link_save_failed", "error", { errorName: error.name });
+      throw error;
+    } finally {
+      connection.close();
+    }
   }
   async function handleGet() {
     const d = await db();
@@ -102,6 +102,8 @@
         const binding = generation;
         const snapshot = JSON.stringify(data2, null, 2);
         const perform=async () => {
+          // Se o destino mudou, não abra nem confirme o arquivo anterior.
+          if (binding !== generation) return false;
           let payload=snapshot;
           if(storageMode==='indexeddb'){
             const latest=await readFinancialCurrent();
@@ -116,8 +118,20 @@
             log("backup", "permission_expired", "warning");
             return false;
           }
-          let w = await target.createWritable();
-          try{await w.write(payload);await w.close();}catch(e){try{await w.abort?.();}catch{}throw e;}
+          if (binding !== generation) return false;
+          const stream = await target.createWritable();
+          try {
+            if (binding === generation) await stream.write(payload);
+            if (binding !== generation) {
+              await stream.abort();
+              log("backup", "obsolete_write_cancelled");
+              return false;
+            }
+            await stream.close();
+          } catch (error) {
+            try { await stream.abort(); } catch {}
+            throw error;
+          }
           const verified = typeof target.getFile === "function";
           if(!verified)throw Error("Não foi possível conferir o arquivo gravado");
           if (verified) {

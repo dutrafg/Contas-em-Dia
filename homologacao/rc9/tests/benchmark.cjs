@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const os = require('node:os');
 const path = require('node:path');
 const load = require('./load.cjs');
-const current = path.join(__dirname,'../dist/Contas-em-Dia-v1.7.0-RC9-Homologacao.html');
+const current = path.join(__dirname,'../dist/Contas-em-Dia-v1.7.0-RC10-Homologacao.html');
 const targets = [process.env.CED_BASELINE,current].filter(Boolean);
 const measurements = [];
 for (const target of targets) {
