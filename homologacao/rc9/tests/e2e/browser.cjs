@@ -6,7 +6,10 @@ const { chromium } = require(process.env.CED_PLAYWRIGHT || 'playwright-core');
 const base = path.resolve(__dirname, '../../dist/pwa');
 const destination = path.resolve(process.env.CED_BROWSER_EVIDENCE || 'browser-results');
 fs.mkdirSync(destination, {recursive:true});
-const evidence = { checks: [], browser: null };
+const evidence = { checks: [], browser: null,
+  commit:process.env.CED_QA_COMMIT || require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+  buildSha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(base,'index.html'))).digest('hex')
+};
 let servedBuild = 'rc10';
 const server = http.createServer((req,res) => {
   const name = new URL(req.url,'http://localhost').pathname.replace(/^\/Contas-em-Dia\//,'') || 'index.html';
@@ -17,7 +20,7 @@ const server = http.createServer((req,res) => {
   res.writeHead(200, {'Content-Type':types[name],'Cache-Control':'no-cache'});
   const file = fs.readFileSync(path.join(base,name));
   if (servedBuild === 'update' && name === 'index.html') {
-    res.end(file.toString().replaceAll('1.7.0-rc.10','1.7.0-rc.11-preview'));
+    res.end(file.toString().replaceAll('1.7.0-rc.11','1.7.0-rc.12-preview'));
   } else if (servedBuild === 'update' && name === 'sw.js') {
     res.end(file.toString().replace(/(const CACHE = PREFIX \+ ["'][a-f0-9]+)(["'])/, '$1-update-fixture$2'));
   } else {
@@ -77,10 +80,10 @@ function contrast(foreground, background) {
     page.on('pageerror',error => errors.push(error.message));
     // O relógio fixa a data do fixture sem alterar o armazenamento ou as respostas do servidor.
     await page.clock.setFixedTime(new Date('2026-12-03T15:00:00Z'));
-    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.10 e saldo vazio', async () => {
+    await check('Navegação no subdiretório e versão', 'Tela inicial exibe 1.7.0-rc.11 e saldo vazio', async () => {
       await page.goto(url);
       await page.locator('.brand small').waitFor();
-      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.10');
+      assert.equal(await page.locator('.brand small').innerText(),'v1.7.0-rc.11');
       assert.match(await page.locator('.balance-grid .highlight strong').innerText(), /0,00/);
       return { route: new URL(page.url()).pathname, version: await page.locator('.brand small').innerText() };
     });
@@ -158,7 +161,7 @@ function contrast(foreground, background) {
         }));
         assert.equal(menu.fullyVisible,true,`menu cortado ou alvo pequeno em ${width}px`);
         widths.push({width,actual,...menu});
-        if(width===390 || width===1440) await page.screenshot({path:path.join(destination,`Resumo-RC10-${width}.png`),fullPage:true});
+        if(width===390 || width===1440) await page.screenshot({path:path.join(destination,`Resumo-RC11-${width}.png`),fullPage:true});
       }
       await page.locator('#new').focus();
       await page.keyboard.press('Enter');
@@ -202,9 +205,9 @@ function contrast(foreground, background) {
         await waitUntil(async()=>await page.locator('.brand small').textContent({timeout:3000})===expected);
         assert.match(await page.locator('.highlight strong').innerText(), /2\.573,92/);
       };
-      await apply('update','v1.7.0-rc.11-preview');
-      await apply('rc10','v1.7.0-rc.10');
-      return { heldForConfirmation:true, rollback:'v1.7.0-rc.10', revisionBefore:snapshot,
+      await apply('update','v1.7.0-rc.12-preview');
+      await apply('rc10','v1.7.0-rc.11');
+      return { heldForConfirmation:true, rollback:'v1.7.0-rc.11', revisionBefore:snapshot,
         balance:await page.locator('.highlight strong').innerText() };
     });
     await check('Erros de JavaScript no navegador', 'Sem exceções não tratadas durante os fluxos', () => {

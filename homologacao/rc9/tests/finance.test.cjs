@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const load = require('./load.cjs');
 
-const html = process.env.CED_MUTATION_HTML || process.env.CED_BASELINE || path.join(__dirname, '../dist/Contas-em-Dia-v1.7.0-RC10-Homologacao.html');
+const html = process.env.CED_MUTATION_HTML || process.env.CED_BASELINE || path.join(__dirname, '../dist/Contas-em-Dia-v1.7.0-RC11-Homologacao.html');
 const api = load(html);
 const baseline = !!process.env.CED_BASELINE;
 const audits = [];
