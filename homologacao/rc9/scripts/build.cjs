@@ -1,4 +1,4 @@
-// Gera o HTML único e a distribuição offline, com a mesma fonte RC11.
+// Gera o HTML único e a distribuição offline, com a mesma fonte RC15.
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -6,8 +6,24 @@ const root = path.join(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const write = (name, contents) =>
   fs.writeFileSync(path.join(root, name), contents);
+// Agrupa módulos ES do domínio dentro do escopo privado do HTML autônomo.
+const { buildSync } = require("esbuild");
+const domain = buildSync({
+  absWorkingDir: root,
+  entryPoints: ["src/domain/index.mjs"],
+  bundle: true,
+  format: "iife",
+  globalName: "CED_DOMAIN",
+  write: false,
+  legalComments: "inline",
+}).outputFiles[0].text;
 const order = JSON.parse(read("src/ordem.json"));
-const js = "(() => {\n" + order.map(read).join("\n") + "})();\n";
+const js =
+  "(() => {\n" +
+  domain +
+  "const {cashDelta,reportedType,movementKinds}=CED_DOMAIN;\n" +
+  order.map(read).join("\n") +
+  "})();\n";
 const template = read("index.html");
 const css = read("src/styles/app.css") + "\n" + read("src/styles/palettes.css");
 // A distribuição UMD é incorporada no mesmo arquivo para exportar offline.
@@ -36,7 +52,7 @@ const html = template
   );
 fs.mkdirSync(path.join(root, "dist/pwa"), { recursive: true });
 write(
-  "dist/Contas-em-Dia-v1.7.0-RC14-Homologacao.html",
+  "dist/Contas-em-Dia-v1.7.0-RC15-Homologacao.html",
   html.replace("<!-- manifest -->", ""),
 );
 const pwa = html.replace(
