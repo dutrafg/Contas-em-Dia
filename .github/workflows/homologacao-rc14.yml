@@ -1,9 +1,9 @@
-name: Homologação RC13
+name: Homologação RC14
 on:
   pull_request:
     paths:
       - 'homologacao/rc9/**'
-      - '.github/workflows/homologacao-rc13.yml'
+      - '.github/workflows/homologacao-rc14.yml'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   executor:
-    name: Executor RC13
+    name: Executor RC14
     runs-on: ubuntu-latest
     env:
       TZ: America/Sao_Paulo
@@ -47,19 +47,19 @@ jobs:
       - name: Empacotar preview e fontes
         if: always()
         run: |
-          if test -d dist/pwa; then (cd dist/pwa && zip -qr ../Contas-em-Dia-RC13-PWA-Preview.zip .); fi
-          git -C ../.. archive --format=zip --output="$PWD/dist/Contas-em-Dia-RC13-Fontes.zip" HEAD homologacao/rc9 .github/workflows/homologacao-rc13.yml
+          if test -d dist/pwa; then (cd dist/pwa && zip -qr ../Contas-em-Dia-RC14-PWA-Preview.zip .); fi
+          git -C ../.. archive --format=zip --output="$PWD/dist/Contas-em-Dia-RC14-Fontes.zip" HEAD homologacao/rc9 .github/workflows/homologacao-rc14.yml
           (cd dist && sha256sum *.html *.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: homologacao-rc13
+          name: homologacao-rc14
           path: |
             homologacao/rc9/dist
             homologacao/rc9/qa-node.json
             homologacao/rc9/browser-results
   gate:
-    name: Gate obrigatório RC13
+    name: Gate obrigatório RC14
     if: always()
     needs: executor
     runs-on: ubuntu-latest
@@ -73,12 +73,12 @@ jobs:
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
-          name: homologacao-rc13
-          path: rc13-evidencias
+          name: homologacao-rc14
+          path: rc14-evidencias
       - env:
-          CED_BROWSER_EVIDENCE: rc13-evidencias/browser-results
+          CED_BROWSER_EVIDENCE: rc14-evidencias/browser-results
           EXECUTOR: ${{ needs.executor.result }}
-          CED_QA_BUILD: rc13-evidencias/dist/pwa/index.html
+          CED_QA_BUILD: rc14-evidencias/dist/pwa/index.html
           CED_QA_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           node homologacao/rc9/scripts/homologation.cjs
@@ -86,5 +86,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: gate-homologacao-rc13
-          path: rc13-evidencias/browser-results/homologation.json
+          name: gate-homologacao-rc14
+          path: rc14-evidencias/browser-results/homologation.json

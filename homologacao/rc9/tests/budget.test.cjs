@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const api = require("./load.cjs")(path.join(__dirname, "../dist/Contas-em-Dia-v1.7.0-RC13-Homologacao.html"));
+const api = require("./load.cjs")(path.join(__dirname, "../dist/Contas-em-Dia-v1.7.0-RC14-Homologacao.html"));
 
 const market = (id, date, cents, status="realizado", type="saida") => ({
   id,date,cents,status,type,title:"Sintético",category:"Mercado"

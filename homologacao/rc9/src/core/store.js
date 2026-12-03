@@ -21,6 +21,7 @@
     revision: 0,
     updatedAt: null
   });
+  var PALETTES = ["esmeralda","midnight","ocean","minimal","slate"];
   var TYPES = /* @__PURE__ */ new Set(["entrada", "saida", "investimento"]);
   var STATUSES = /* @__PURE__ */ new Set(["previsto", "realizado"]);
   var isObject = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
@@ -112,6 +113,7 @@
     };
     if (!["auto", "light", "dark"].includes(value2.uiPreferences.theme))
       value2.uiPreferences.theme = "auto";
+    if (!PALETTES.includes(value2.uiPreferences.palette)) delete value2.uiPreferences.palette;
     normalizeCategories(value2);
     const cents = Object.fromEntries(Object.entries(value2.limits).map(([name,amount])=>[value2.categoryIds[name],Math.round(amount*100)]));
     if(value2.limitCentsById!==undefined){

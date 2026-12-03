@@ -4,7 +4,7 @@ const path = require('node:path');
 const load = require('./load.cjs');
 
 const html = process.env.CED_BACKUP_BASELINE ||
-  path.join(__dirname,'../dist/Contas-em-Dia-v1.7.0-RC13-Homologacao.html');
+  path.join(__dirname,'../dist/Contas-em-Dia-v1.7.0-RC14-Homologacao.html');
 
 test('Troca de vínculo descarta uma gravação iniciada no arquivo anterior', async () => {
   const writer = load(html).createWriter(() => {});
