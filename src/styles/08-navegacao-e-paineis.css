@@ -1,0 +1,183 @@
+/* Hierarquia da navegação, indicadores e formulários do Contas em Dia. */
+:root[data-palette] header {
+  height: 68px;
+}
+:root[data-palette] .brand strong {
+  letter-spacing: -.025em;
+}
+:root[data-palette] .brand small {
+  margin-top: 1px;
+}
+:root[data-palette] .brand-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root[data-palette] :is(.entry-search, .settings-group, .portfolio-forms) summary {
+  cursor: pointer;
+  color: var(--text);
+  min-height: 44px;
+  align-content: center;
+  border-radius: 8px;
+}
+:root[data-palette] summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+:root[data-palette] .entry-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.entry-search-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: end;
+}
+.entry-search-bar input {
+  margin: 0;
+}
+.entry-advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px;
+  padding-top: 8px;
+}
+#entry-advanced[open] {
+  border-block-start: 1px solid var(--divider);
+}
+.settings-groups {
+  display: grid;
+  gap: 10px;
+}
+.settings-group {
+  padding: 0 16px;
+}
+.settings-group > summary {
+  min-height: 58px;
+  padding-block: 8px;
+}
+.settings-group > summary small {
+  display: block;
+  margin: 3px 0 0 16px;
+  color: var(--subtext);
+}
+.settings-group-content {
+  border-top: 1px solid var(--divider);
+  padding-block: 14px;
+}
+.settings-group-content .columns {
+  margin: 0;
+}
+.settings-group-content .panel {
+  box-shadow: none;
+  background: var(--field);
+}
+.portfolio-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.portfolio-forms > details {
+  padding: 0 14px;
+}
+.portfolio-forms summary {
+  font-weight: 700;
+}
+.portfolio-forms form {
+  padding-block: 12px 14px;
+  border-block-start: 1px solid var(--divider);
+}
+.portfolio-forms .portfolio-empty {
+  margin: 0;
+}
+:root[data-palette] .balance-grid .highlight {
+  background: var(--rail);
+  border-inline-start-width: 4px;
+}
+.balance-grid .highlight strong {
+  letter-spacing: -.035em;
+}
+.month-cards .card {
+  border-block-start: 2px solid var(--divider);
+}
+.month-cards .flow-income {
+  border-block-start-color: var(--success-tone);
+}
+.month-cards .flow-expense {
+  border-block-start-color: var(--danger-tone);
+}
+.month-cards .flow-transfer {
+  border-block-start-color: var(--info-tone);
+}
+.calendar-grid .weekday {
+  padding-block: 8px;
+  font-weight: 700;
+}
+:root[data-palette] .day.today {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+:root[data-palette] .day.selected {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.calendar-grid .day b {
+  font-variant-numeric: tabular-nums;
+}
+.calendar-preview .day-totals > div {
+  border: 1px solid var(--divider);
+}
+@media (max-width: 760px) {
+  :root[data-palette] header {
+    height: 58px;
+  }
+  :root[data-palette] nav {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding: 4px 7px;
+    gap: 3px;
+    scrollbar-width: thin;
+    border-block-end: 1px solid var(--divider);
+  }
+  :root[data-palette] nav button {
+    flex: 1 0 auto;
+    min-width: 58px;
+    min-height: 48px;
+    padding: 4px 7px;
+    white-space: nowrap;
+  }
+  :root[data-palette] nav button.active {
+    border-radius: 8px;
+    box-shadow: inset 0 -2px var(--accent);
+  }
+  .entry-search-bar {
+    gap: 5px;
+  }
+  .entry-search-bar button {
+    padding-inline: 8px;
+  }
+  .calendar-grid .weekday {
+    padding-block: 4px;
+  }
+}
+
+:root[data-palette] :is(.day, .legend-dot).planned-only {
+  border: 1px dashed currentColor;
+}
+:root[data-palette] .legend-dot.planned-only {
+  color: var(--subtext);
+  background: var(--field);
+}

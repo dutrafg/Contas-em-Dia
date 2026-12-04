@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import * as finance from '../src/domain/finance.mjs';
+const checks=[];
+const test=(name,fn)=>{try{fn();checks.push({name,status:'ok'})}catch(e){checks.push({name,status:'fail',detail:e.message})}};
+const item=(type,cents,date='2026-12-01',status='realizado',portfolioEventId)=>({type,cents,date,status,category:'Outros',...(portfolioEventId?{portfolioEventId}:{})});
+test('Módulo ES importável sem DOM e exportações de domínio',()=>{assert.equal(typeof finance.financialSnapshot,'function');assert.equal(typeof finance.formatCents,'function');assert.equal(globalThis.document,undefined)});
+test('Calendário gregoriano: limites e séculos',()=>{for(const d of ['0100-01-01','2000-02-29','9999-12-31'])assert(finance.isISODate(d));for(const d of ['0099-12-31','1900-02-29','2026-04-31','10000-01-01'])assert(!finance.isISODate(d))});
+test('Formatação exata de centavos, sinal e limite seguro',()=>{for(const n of [1,-1,0,9007199254740991,-9007199254740991]){const got=finance.formatCents(n).replace(/[^\d,-]/g,'').replace(',','');assert.equal(BigInt(got),BigInt(n))}});
+test('Caixa, patrimônio, despesa e movimento misto',()=>{const data={items:[item('entrada',100),item('entrada',31,'2026-12-02','realizado','r'),item('saida',47),item('investimento',25),item('saida',10,'2026-12-31','previsto')]};const m=finance.financialSnapshot(data,'2026-12-03','2026-12','2026-12-31');assert.equal(m.available,59);assert.equal(m.projected,49);assert.equal(m.entrada,100);assert.equal(m.resgate,31);assert.equal(m.categories.get('Outros'),47);assert.deepEqual(finance.movementKinds(data.items),{income:true,expense:true})});
+test('Teto do esquema e valores não inteiros são rejeitados',()=>{for(const cents of [0,-1,1.5,finance.MAX_ITEM_CENTS+1,Infinity])assert.throws(()=>finance.balanceCents({items:[item('entrada',cents)]}));assert.throws(()=>finance.financialSnapshot({items:[]},'2026-02-30','2026-02'))});
+const mod=readFileSync(new URL('../src/domain/finance.mjs',import.meta.url));const result={moduleSha256:createHash('sha256').update(mod).digest('hex'),scope:'Importação ESM real via Node, sem DOM ou armazenamento',checks};console.log(JSON.stringify(result,null,2));if(checks.some(x=>x.status!=='ok'))process.exitCode=1;

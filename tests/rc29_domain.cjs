@@ -1,0 +1,10 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const js=fs.readFileSync(process.argv[2],'utf8'), checks=[];
+const s={crypto:crypto.webcrypto,structuredClone,console,localStorage:{getItem:()=>null,setItem(){},removeItem(){}},location:{protocol:'file:',origin:'null'},navigator:{},window:{},performance,TextEncoder,TextDecoder,Blob,URL,DOMException,setTimeout,clearTimeout,btoa,atob};vm.createContext(s);vm.runInContext(js.slice(0,js.indexOf('// CED_RUNTIME_BOOT'))+'globalThis.qa={initial,validate,weeklyLimit,removeLimit,setLimit,collectAlerts,base64ToBytes,bytesToBase64};})();',s);const q=s.qa;
+function test(name,fn){try{fn();checks.push({name,status:'ok'})}catch(e){checks.push({name,status:'fail',detail:e.message})}}
+function fixture(){let d=q.validate(q.initial());q.setLimit(d,'Mercado','500');q.weeklyLimit(d,'Mercado','100');d.items.push({id:'qa',title:'QA',category:'Mercado',type:'saida',status:'realizado',date:'2026-12-02',cents:10000});q.collectAlerts(d,'2026-12-03');return d}
+function weekly(d){return q.collectAlerts(d,'2026-12-03').filter(x=>x.id.startsWith('weeklimit:'))}
+test('Alterar teto semanal rearma somente seus marcos',()=>{let d=fixture();assert.equal(weekly(d).length,0);q.weeklyLimit(d,'Mercado','200');assert.equal(weekly(d).length,2);assert.equal(weekly(d).length,0);q.weeklyLimit(d,'Mercado','200');assert.equal(weekly(d).length,0)});
+test('Remover e recriar teto semanal não reutiliza avisos antigos',()=>{let d=fixture();q.removeLimit(d,'Mercado');q.setLimit(d,'Mercado','500');q.weeklyLimit(d,'Mercado','100');assert.equal(weekly(d).length,4)});
+test('Decodificador limita tamanho efetivo e rejeita representação não canônica',()=>{assert.throws(()=>q.base64ToBytes('AAAA',1));assert.throws(()=>q.base64ToBytes('AB==',1));assert.equal(q.base64ToBytes('AA==',1).length,1);assert.equal(q.base64ToBytes('AAAA',3).length,3)});
+console.log(JSON.stringify({runtimeSha256:crypto.createHash('sha256').update(js).digest('hex'),checks},null,2));if(checks.some(x=>x.status!=='ok'))process.exitCode=1;

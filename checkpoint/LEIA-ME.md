@@ -1,0 +1,2 @@
+# Checkpoint RC30 — NÃO HOMOLOGADO
+Base RC29. Seis testes novos executados neste turno: RC29 0/6; RC30 6/6 (Node VM, armazenamento em memória). A execução completa anterior está incompleta; o contrato SW tem seis falhas por expectativa de versão RC29. Investigar e reexecutar integralmente antes de aprovar. Não usar com dados reais, não publicar. A referência RC30-RELATORIO.md no README ainda não existe. A RC29 permanece a base oficial.

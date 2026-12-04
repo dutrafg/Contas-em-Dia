@@ -1,0 +1,303 @@
+/* Cards de saldo em destaque, separados dos totais do mês. */
+.balance-grid,
+.month-cards {
+  display: grid;
+  gap: clamp(12px, 1.3vw, 24px);
+  margin-bottom: 22px;
+}
+.balance-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.month-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.connectivity {
+  flex: none;
+  padding: 8px 12px;
+  border-radius: 50px;
+  font-size: 12px;
+}
+.connectivity.online {
+  background: #17352f;
+  color: #61ddb8;
+}
+.connectivity.offline {
+  background: #472d22;
+  color: #ffbd8a;
+}
+@media (max-width: 760px) {
+  .balance-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .month-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .connectivity {
+    font-size: 12px;
+  }
+}
+
+/* Paleta clara e de alto contraste para a tela escolhida ou o tema do aparelho. */
+:root[data-theme="light"] {
+  color: #172622;
+  background: #f5f4ef;
+  color-scheme: light;
+  --surface: #ffffff;
+  --border: #d6dfda;
+  --muted: #52635d;
+  --accent: #087b5a;
+  --on-brand: #ffffff;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color: #172622;
+    background: #f5f4ef;
+    color-scheme: light;
+    --surface: #ffffff;
+    --border: #d6dfda;
+    --muted: #52635d;
+    --accent: #087b5a;
+    --on-brand: #ffffff;
+  }
+}
+:root[data-theme="dark"] {
+  --on-brand: #102035;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) body {
+    color: #172622;
+    background: #f5f4ef;
+  }
+  :root:not([data-theme="dark"]) .card,
+  :root:not([data-theme="dark"]) .panel {
+    color: #172622;
+    background: #fff;
+  }
+  :root:not([data-theme="dark"]) header,
+  :root:not([data-theme="dark"]) nav {
+    background: #fff;
+  }
+  :root:not([data-theme="dark"]) .brand small,
+  :root:not([data-theme="dark"]) .card span,
+  :root:not([data-theme="dark"]) .card small,
+  :root:not([data-theme="dark"]) .forecast-card label,
+  :root:not([data-theme="dark"]) label,
+  :root:not([data-theme="dark"]) nav button {
+    color: #52635d;
+  }
+  :root:not([data-theme="dark"]) input,
+  :root:not([data-theme="dark"]) select,
+  :root:not([data-theme="dark"]) textarea {
+    border-color: #b9c9c1;
+    background: #fbfcfa;
+    color: #172622;
+  }
+  :root:not([data-theme="dark"]) .secondary,
+  :root:not([data-theme="dark"]) .actions button:not(.primary):not(.secondary),
+  :root:not([data-theme="dark"]) .delete {
+    border-color: #b9c9c1;
+    background: #edf2ee;
+    color: #20332c;
+  }
+  :root:not([data-theme="dark"]) nav .active,
+  :root:not([data-theme="dark"]) nav button:hover {
+    background: #e3f2eb;
+    color: #087b5a;
+  }
+  :root:not([data-theme="dark"]) .highlight {
+    border-color: #a7d6c1;
+    background: linear-gradient(135deg, #e0f3e9, #edf6f1);
+  }
+  :root:not([data-theme="dark"]) .green,
+  :root:not([data-theme="dark"]) .amount.entrada {
+    color: #087b5a;
+  }
+  :root:not([data-theme="dark"]) .red,
+  :root:not([data-theme="dark"]) .amount.saida {
+    color: #b32635;
+  }
+  :root:not([data-theme="dark"]) .blue,
+  :root:not([data-theme="dark"]) .amount.investimento {
+    color: #2856a3;
+  }
+  :root:not([data-theme="dark"]) .connectivity.online {
+    background: #e0f3e9;
+    color: #087b5a;
+  }
+  :root:not([data-theme="dark"]) .connectivity.offline {
+    background: #fff0e3;
+    color: #99511d;
+  }
+  :root:not([data-theme="dark"]) .toast {
+    background: #087b5a;
+    color: #fff;
+  }
+}
+:root[data-theme="light"] body {
+  color: #172622;
+  background: #f5f4ef;
+}
+:root[data-theme="light"] .card,
+:root[data-theme="light"] .panel {
+  color: #172622;
+  background: #fff;
+}
+:root[data-theme="light"] header,
+:root[data-theme="light"] nav {
+  background: #fff;
+}
+:root[data-theme="light"] .brand small,
+:root[data-theme="light"] .card span,
+:root[data-theme="light"] .card small,
+:root[data-theme="light"] .forecast-card label,
+:root[data-theme="light"] label,
+:root[data-theme="light"] nav button {
+  color: #52635d;
+}
+:root[data-theme="light"] input,
+:root[data-theme="light"] select,
+:root[data-theme="light"] textarea {
+  border-color: #b9c9c1;
+  background: #fbfcfa;
+  color: #172622;
+}
+:root[data-theme="light"] .secondary,
+:root[data-theme="light"] .actions button:not(.primary):not(.secondary),
+:root[data-theme="light"] .delete {
+  border-color: #b9c9c1;
+  background: #edf2ee;
+  color: #20332c;
+}
+:root[data-theme="light"] nav .active,
+:root[data-theme="light"] nav button:hover {
+  background: #e3f2eb;
+  color: #087b5a;
+}
+:root[data-theme="light"] .highlight {
+  border-color: #a7d6c1;
+  background: linear-gradient(135deg, #e0f3e9, #edf6f1);
+}
+:root[data-theme="light"] .green,
+:root[data-theme="light"] .amount.entrada {
+  color: #087b5a;
+}
+:root[data-theme="light"] .red,
+:root[data-theme="light"] .amount.saida {
+  color: #b32635;
+}
+:root[data-theme="light"] .blue,
+:root[data-theme="light"] .amount.investimento {
+  color: #2856a3;
+}
+:root[data-theme="light"] .connectivity.online {
+  background: #e0f3e9;
+  color: #087b5a;
+}
+:root[data-theme="light"] .connectivity.offline {
+  background: #fff0e3;
+  color: #99511d;
+}
+:root[data-theme="light"] .toast {
+  background: #087b5a;
+  color: #fff;
+}
+
+.icon-button,
+.panel-head button {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* Filtros e interruptores adaptados para controles compactos e fáceis de tocar. */
+.panel-head select {
+  width: auto;
+  min-width: min(100%, 180px);
+  margin: 0;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  margin: 8px 0;
+  color: inherit;
+}
+.switch-row input[type="checkbox"] {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 1px solid #60777b;
+  border-radius: 999px;
+  background: #34454c;
+  cursor: pointer;
+  transition:
+    background-color 0.16s,
+    border-color 0.16s;
+}
+.switch-row input[type="checkbox"]::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transition: transform 0.16s;
+}
+.switch-row input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.switch-row input[type="checkbox"]:checked::after {
+  transform: translateX(20px);
+}
+:root[data-theme="light"] .switch-row input[type="checkbox"] {
+  background: #d5dfda;
+}
+:root[data-theme="light"] .switch-row input[type="checkbox"]:checked {
+  background: var(--accent);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .switch-row input[type="checkbox"] {
+    background: #d5dfda;
+  }
+  :root:not([data-theme="dark"]) .switch-row input[type="checkbox"]:checked {
+    background: var(--accent);
+  }
+}
+@media (max-width: 760px) {
+  .panel-head select {
+    width: min(46vw, 180px);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) dialog {
+    color: #172622;
+  }
+  :root:not([data-theme="dark"]) .delete {
+    color: #b32635 !important;
+  }
+  :root:not([data-theme="dark"]) .day.selected {
+    border-color: #087b5a;
+    box-shadow: 0 0 0 1px #087b5a;
+  }
+}
+:root[data-theme="light"] dialog {
+  color: #172622;
+}
+:root[data-theme="light"] .delete {
+  color: #b32635 !important;
+}
+:root[data-theme="light"] .day.selected {
+  border-color: #087b5a;
+  box-shadow: 0 0 0 1px #087b5a;
+}
+

@@ -1,0 +1,36 @@
+{
+  "runtimeSha256": "3e2fa51e7c424204f16b0a3b980eb0ff3c3bac9d290bc4cff4dc0401aaf22bb2",
+  "scope": "Node VM, armazenamento em memória e WebCrypto Node; não é homologação nativa",
+  "checks": [
+    {
+      "name": "Base ausente com quarentena não permite inicialização destrutiva",
+      "status": "fail",
+      "detail": "The expression evaluated to a falsy value:\n\n  assert.ok(q.getLoadIssue()?.backupAvailable)\n"
+    },
+    {
+      "name": "Falhas sucessivas não substituem a primeira cópia de recuperação",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'segunda falha'\n- 'primeira falha'\n"
+    },
+    {
+      "name": "Restauração explícita com base ausente preserva cópia de recuperação no histórico",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ undefined\n- 'original QA'\n"
+    },
+    {
+      "name": "Importação recusa recorrência patrimonial incompatível com o formulário",
+      "status": "fail",
+      "detail": "Missing expected exception."
+    },
+    {
+      "name": "Exclusões de recorrência exigem data original e ID únicos da série",
+      "status": "fail",
+      "detail": "Missing expected exception."
+    },
+    {
+      "name": "Envelope verificado limita bytes UTF-8 antes de calcular checksum",
+      "status": "fail",
+      "detail": "The input did not match the regular expression /Envelope de backup inválido/. Input:\n\n'Error: Integridade do backup divergente. Nenhum dado foi alterado.'\n"
+    }
+  ]
+}

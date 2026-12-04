@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {entrySearchModel as search,emptyEntryQuery as empty} from '../src/domain/finance.mjs';
+const checks=[];const test=(name,fn)=>{try{fn();checks.push({name,status:'ok'})}catch(e){checks.push({name,status:'fail',detail:e.message})}};
+const i=(id,title,date='2026-12-01',type='saida',status='realizado',cents=1234)=>({id,title,date,type,status,cents,category:'Mercado'});
+const data=[i('1','Café'),i('2','Salário','2026-12-02','entrada'),{...i('3','CDB','2026-12-03','entrada'),portfolioEventId:'r'},i('4','Compra','2026-12-04','saida','previsto'),{...i('5','Outro'),notes:'Açúcar'}];
+test('Acentos, caixa e observações',()=>{assert.deepEqual(search(data,'todos',{text:'CAFE'}).records.map(x=>x.id),['1']);assert.deepEqual(search(data,'todos',{text:'acucar'}).records.map(x=>x.id),['5'])});
+test('Resgate não é receita; previsto cruza tipo',()=>{assert.deepEqual(search(data,'entrada',{}).records.map(x=>x.id),['2']);assert.deepEqual(search(data,'resgate',{text:'resgate'}).records.map(x=>x.id),['3']);assert.deepEqual(search(data,'previsto',{}).records.map(x=>x.id),['4'])});
+test('Filtros combinados e valor exato',()=>{const q={category:'Mercado',status:'realizado',first:'2026-12-02',last:'2026-12-03',amount:'12.34'};const a=search(data,'todos',q,1234);assert.deepEqual(a.records.map(x=>x.id),['3','2']);assert.equal(a.advancedCount,5);assert.equal(search(data,'todos',q,1235).count,0)});
+test('Paginação estável e sem mutar registros',()=>{const x=Array.from({length:101},(_,n)=>i(String(n),'QA'));const before=JSON.stringify(x);const a=search(x,'todos',{},null,10);assert.equal(a.page,2);assert.equal(a.pages,3);assert.equal(a.records[0].id,'100');assert.equal(JSON.stringify(x),before)});
+test('Consulta vazia, páginas inválidas e reset independente',()=>{assert.equal(search([],'todos',{},null,-1).page,0);assert.equal(search(data,'todos',{},null,NaN).page,0);const a=empty();a.text='x';assert.equal(empty().text,'')});
+test('Equivalência da busca sobre 100 mil registros',()=>{const x=Array.from({length:100000},(_,n)=>i(String(n),n%2?'Compra':'Café',`2026-12-${String(n%31+1).padStart(2,'0')}`));const expected=x.filter(v=>v.title==='Café').sort((a,b)=>b.date.localeCompare(a.date));const a=search(x,'todos',{text:'cafe'},null,19);assert.equal(a.count,50000);assert.deepEqual(a.records,expected.slice(950,1000))});
+console.log(JSON.stringify({moduleSha256:createHash('sha256').update(readFileSync(new URL('../src/domain/finance.mjs',import.meta.url))).digest('hex'),checks},null,2));if(checks.some(x=>x.status!=='ok'))process.exitCode=1;

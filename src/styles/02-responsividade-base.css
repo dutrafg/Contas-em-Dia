@@ -1,0 +1,128 @@
+/* Tablet: menu compacto e painéis empilhados quando falta espaço. */
+@media (max-width: 1199px) {
+  :root {
+    --sidebar: 205px;
+  }
+  .columns,
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Celular: mantém os módulos visíveis e coloca os cartões em uma coluna. */
+@media (max-width: 760px) {
+  header {
+    height: 64px;
+  }
+  .layout {
+    display: block;
+    min-height: calc(100vh - 64px);
+    min-height: calc(100dvh - 64px);
+  }
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px;
+    white-space: nowrap;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    background: #13211d;
+  }
+  nav button {
+    flex: none;
+    min-height: 44px;
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+  main {
+    padding: 24px 16px 42px;
+  }
+  .heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .heading > .primary {
+    width: 100%;
+  }
+  .card,
+  .panel {
+    padding: 18px;
+  }
+  .card strong {
+    font-size: clamp(21px, 5vw, 29px);
+  }
+  .brand small {
+    display: block;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .day {
+    min-height: 60px;
+    padding: 6px;
+  }
+  .day small {
+    margin-top: 5px;
+    font-size: 12px;
+  }
+  .diagnostic-actions {
+    width: 100%;
+  }
+  .diagnostic-actions button {
+    flex: 1;
+  }
+}
+@media (max-width: 520px) {
+  .card strong {
+    margin: 9px 0 5px;
+  }
+  .item {
+    gap: 8px;
+  }
+  .symbol {
+    width: 30px;
+    height: 30px;
+  }
+  .amount {
+    font-size: 12px;
+  }
+  .calendar-grid {
+    gap: 3px;
+  }
+  .day {
+    min-height: 54px;
+  }
+  .day small {
+    display: none;
+  }
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .diagnostic-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .diagnostic-actions button {
+    width: 100%;
+  }
+}
+@media (min-width: 2000px) {
+  .card strong {
+    font-size: 36px;
+  }
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1.5fr) minmax(360px, 0.8fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

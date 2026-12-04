@@ -1,0 +1,19 @@
+// Regressões de segurança do repositório, sem armazenamento pessoal.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const js=fs.readFileSync(process.argv[2],'utf8'), checks=[], KEY='contas-em-dia-v1';
+let db=new Map(), failKey=null;
+const ls={getItem:k=>db.get(k)??null,setItem:(k,v)=>{if(k===failKey)throw new DOMException('quota sintética','QuotaExceededError');db.set(k,String(v))},removeItem:k=>db.delete(k)};
+const s={crypto:crypto.webcrypto,structuredClone,console:{warn(){},log(){}},localStorage:ls,location:{protocol:'file:',origin:'null'},navigator:{},window:{},performance,TextEncoder,TextDecoder,Blob,URL,DOMException,setTimeout,clearTimeout,btoa,atob};
+vm.createContext(s);vm.runInContext(js.slice(0,js.indexOf('// CED_RUNTIME_BOOT'))+'globalThis.qa={initial,validate,read,save,recover,getLoadIssue,getQuarantinedData,sameJsonValue,orderRecords,financialChanges,makeFinancialUndo,undoFinancial};})();',s);const q=s.qa;
+const portable=x=>JSON.parse(JSON.stringify(x));
+function test(name,fn){db=new Map();failKey=null;q.read();try{fn();checks.push({name,status:'ok'})}catch(e){checks.push({name,status:'fail',detail:e.message})}}
+function item(id,cents=100){return {id,title:'QA',category:'Outros',type:'entrada',cents,date:'2026-01-01',status:'realizado'}}
+function valid(){return q.validate(q.initial())}
+test('gravação recusa base corrompida com revisão igual e preserva original',()=>{const d=valid();q.save(d);const raw=JSON.stringify({revision:d.revision,version:1,items:'corrompido',limits:{}});db.set(KEY,raw);d.items.push(item('novo'));assert.throws(()=>q.save(d));assert.equal(db.get(KEY),raw);assert.equal(d.revision,1)});
+test('gravação recusa base incompleta sem revisão e preserva original',()=>{const d=valid();const raw=JSON.stringify({version:1,items:null,limits:{}});db.set(KEY,raw);assert.throws(()=>q.save(d));assert.equal(db.get(KEY),raw)});
+test('comparador distingue propriedades ausentes de propriedades undefined',()=>{assert.equal(q.sameJsonValue({a:undefined},{b:undefined}),false);assert.equal(q.sameJsonValue({a:1,b:2},{b:2,a:1}),true)});
+test('índice de histórico rejeita IDs duplicados mesmo quando índice tem tamanho do mapa',()=>{assert.throws(()=>q.orderRecords([item('a'),item('a',200)],['a']),/inconsistente/i)});
+test('restauração frustrada por quota preserva cópia anterior e base atual',()=>{const d=valid();q.save(d);db.set(KEY+'-pre-restore','copia anterior QA');const before=db.get(KEY);let next=portable(d);next.items.push(item('novo'));failKey=KEY;assert.throws(()=>q.recover(next),e=>e.name==='QuotaExceededError');assert.equal(db.get(KEY),before);assert.equal(db.get(KEY+'-pre-restore'),'copia anterior QA')});
+test('edição normal, conflito de revisão e recuperação explícita continuam válidos',()=>{let d=valid();q.save(d);let next=portable(d);next.items.push(item('novo'));q.save(next);assert.throws(()=>q.save(d),/conflito/i);assert.equal(q.read().items.length,1);const old=db.get(KEY);let restore=portable(next);restore.items=[];q.recover(restore);assert.equal(db.get(KEY+'-pre-restore'),old);assert.equal(q.read().items.length,0)});
+test('delta e reversão preservam ordem e valores',()=>{let before=valid();before.items=[item('a'),item('b')];before=q.validate(before);let after=portable(before);after.revision=1;after.items=[item('b',200),item('c')];after.items= q.validate(after).items;let changes=q.financialChanges(before,after);let undo=q.makeFinancialUndo(before,after,changes);assert.deepEqual(portable(q.undoFinancial(after,undo)),portable(before))});
+console.log(JSON.stringify({runtimeSha256:crypto.createHash('sha256').update(js).digest('hex'),scope:'Node VM, armazenamento simulado com falhas injetadas; não é IndexedDB nativo',checks},null,2));if(checks.some(x=>x.status!=='ok'))process.exitCode=1;

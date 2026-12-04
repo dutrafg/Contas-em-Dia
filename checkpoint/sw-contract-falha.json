@@ -1,0 +1,44 @@
+{
+  "swSha256": "5597f1fb98e02d7d45de4265d3956f61ab0144ea66f8fbcfb7cf4b10ef826127",
+  "scope": "Node VM: contrato de eventos e cache; não comprova SW real, HTTPS ou instalação",
+  "checks": [
+    {
+      "name": "Instalação solicita cinco arquivos do próprio escopo sem cache HTTP",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'contas-em-dia-1.7.0-rc.30-/ced/'\n- 'contas-em-dia-1.7.0-rc.29-/ced/'\n                          ^\n"
+    },
+    {
+      "name": "Falha do precache rejeita instalação",
+      "status": "fail",
+      "detail": "The input did not match the regular expression /rede indisponível/. Input:\n\n'AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\\n' +\n  '+ actual - expected\\n' +\n  '\\n' +\n  \"+ 'contas-em-dia-1.7.0-rc.30-/ced/'\\n\" +\n  \"- 'contas-em-dia-1.7.0-rc.29-/ced/'\\n\" +\n  '                          ^\\n'\n"
+    },
+    {
+      "name": "Ativação remove apenas cache antigo do escopo exato",
+      "status": "fail",
+      "detail": "Expected values to be strictly deep-equal:\n+ actual - expected\n\n  [\n+   'contas-em-dia-1.7.0-rc.29-/ced/',\n    'contas-em-dia-1.7.0-rc.20-/ced/'\n  ]\n"
+    },
+    {
+      "name": "Atualização só chama skipWaiting por comando explícito",
+      "status": "ok"
+    },
+    {
+      "name": "Navegação usa shell da versão ativa",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'contas-em-dia-1.7.0-rc.30-/ced/'\n- 'contas-em-dia-1.7.0-rc.29-/ced/'\n                          ^\n"
+    },
+    {
+      "name": "Cache miss recorre à rede",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'contas-em-dia-1.7.0-rc.30-/ced/'\n- 'contas-em-dia-1.7.0-rc.29-/ced/'\n                          ^\n"
+    },
+    {
+      "name": "Não intercepta POST, outra origem, outro escopo nem recurso desconhecido",
+      "status": "ok"
+    },
+    {
+      "name": "Ícones e manifesto servidos pelo cache",
+      "status": "fail",
+      "detail": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'contas-em-dia-1.7.0-rc.30-/ced/'\n- 'contas-em-dia-1.7.0-rc.29-/ced/'\n                          ^\n"
+    }
+  ]
+}

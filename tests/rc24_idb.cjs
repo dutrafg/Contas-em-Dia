@@ -1,0 +1,28 @@
+// Contrato das transações: fila de requisições e rollback simulados. Não é IndexedDB nativo.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto');
+const js=fs.readFileSync(process.argv[2],'utf8'),checks=[];
+const s={crypto:crypto.webcrypto,structuredClone,console,localStorage:{getItem:()=>null,setItem(){},removeItem(){}},location:{protocol:'file:',origin:'null'},navigator:{},window:{},performance,TextEncoder,TextDecoder,Blob,URL,DOMException,setTimeout,clearTimeout,btoa,atob};
+vm.createContext(s);vm.runInContext(js.slice(0,js.indexOf('// CED_RUNTIME_BOOT'))+'globalThis.qa={initial,validate,financialTransaction,commitIndexedDB,readFinancialCurrent,orderedMeta,splitFinancial,undoFinancial,makeFinancialUndo};})();',s);const q=s.qa;
+const clone=x=>structuredClone(x);const snap=x=>JSON.stringify(Object.fromEntries(Object.entries(x).map(([k,v])=>[k,[...v]])));const valid=()=>q.validate(q.initial());
+const item=(id,cents=100)=>({id,title:'QA',category:'Outros',type:'entrada',cents,date:'2026-01-01',status:'realizado'});
+function connection(data,{head=true,legacy=false,extra=[]}={}){
+ const tables={state:new Map(),items:new Map(),recurring:new Map(),history:new Map()};
+ if(head){const parts=q.splitFinancial(data);tables.state.set('head',q.orderedMeta(parts));for(const i of [...parts.items,...extra])tables.items.set(i.id,i);for(const i of parts.recurring)tables.recurring.set(i.id,i);}
+ else for(const i of extra)tables.items.set(i.id,i);
+ if(legacy)tables.state.set('current',clone(data));
+ return {tables,transaction(names,mode){const draft=clone(tables),queue=[];let aborted=false;const tx={error:null,abort(){aborted=true;queueMicrotask(()=>tx.onabort?.())},objectStore(name){const map=draft[name];const request=fn=>{const r={};queue.push(()=>{r.result=clone(fn());r.onsuccess?.()});return r};return {get:k=>request(()=>map.get(k)),getAll:()=>request(()=>[...map.values()]),getAllKeys:()=>request(()=>[...map.keys()].sort((a,b)=>a-b)),put:(v,k)=>request(()=>map.set(k??v.id??v.revision,clone(v))),delete:k=>request(()=>map.delete(k))}}};queueMicrotask(()=>{try{while(queue.length&&!aborted)queue.shift()();if(!aborted){if(mode!=='readonly')for(const k of names)tables[k]=draft[k];tx.oncomplete?.()}}catch(e){tx.error=e;tx.abort()}});return tx}};
+}
+async function test(name,fn){try{await fn();checks.push({name,status:'ok'})}catch(e){checks.push({name,status:'fail',detail:e.message})}}
+(async()=>{
+ await test('IDB: base inválida não pode ser sobrescrita por edição com mesma revisão',async()=>{const d=valid();const c=connection(d);c.tables.state.get('head').version=999;const before=clone(c.tables);await assert.rejects(q.commitIndexedDB(d,{},c));assert.equal(snap(c.tables),snap(before))});
+ await test('IDB: base inválida não pode ser destruída por restauração comum',async()=>{const d=valid();const c=connection(d);c.tables.state.get('head').version=999;const before=clone(c.tables);await assert.rejects(q.commitIndexedDB(d,{restore:true},c));assert.equal(snap(c.tables),snap(before))});
+ await test('IDB: coexistência de metadados v1 e v2 é recusada sem escrita',async()=>{const d=valid(),c=connection(d,{legacy:true});const before=clone(c.tables);await assert.rejects(q.commitIndexedDB(d,{},c));assert.equal(snap(c.tables),snap(before))});
+ await test('IDB: registros órfãos ao lado de base legada não são descartados',async()=>{const d=valid(),c=connection(d,{head:false,legacy:true,extra:[item('orphan')]});const before=clone(c.tables);await assert.rejects(q.commitIndexedDB(d,{},c));assert.equal(snap(c.tables),snap(before))});
+ await test('IDB: head sem revisão não é convertido em revisão zero',async()=>{const d=valid(),c=connection(d);delete c.tables.state.get('head').revision;const before=clone(c.tables);await assert.rejects(q.commitIndexedDB(d,{},c));assert.equal(snap(c.tables),snap(before))});
+ await test('IDB: consulta de relatório rejeita base com versão inválida',async()=>{const d=valid(),c=connection(d);c.tables.state.get('head').version=999;const before=clone(c.tables);await assert.rejects(q.readFinancialCurrent(c));assert.equal(snap(c.tables),snap(before))});
+ await test('IDB: head nulo não é tratado como banco novo',async()=>{const d=valid(),c=connection(d,{head:false});c.tables.state.set('head',null);const before=clone(c.tables);await assert.rejects(q.commitIndexedDB(d,{},c));assert.equal(snap(c.tables),snap(before))});
+ await test('IDB: gravação válida, revisão e histórico continuam consistentes',async()=>{const d=valid(),c=connection(d);const next=clone(d);next.items.push(item('new'));const saved=await q.commitIndexedDB(next,{},c);assert.equal(saved.revision,1);assert.equal(c.tables.items.get('new').cents,100);assert.equal(c.tables.history.size,1);const undo=q.undoFinancial(saved,c.tables.history.get(0));assert.equal(undo.items.length,0);assert.equal(undo.revision,0)});
+ await test('IDB: migração v1 isolada continua preservando registro original',async()=>{const d=valid(),c=connection(d,{head:false,legacy:true});const next=await q.commitIndexedDB(d,{},c);assert.equal(next.revision,1);assert.equal(c.tables.state.has('current'),false);assert.deepEqual(c.tables.state.get('legacy-v1'),clone(d))});
+ await test('IDB: conflito de revisão continua bloqueado',async()=>{const d=valid(),c=connection(d);await q.commitIndexedDB(d,{},c);const before=clone(c.tables);await assert.rejects(q.commitIndexedDB(d,{},c),/Conflito/);assert.equal(snap(c.tables),snap(before))});
+ console.log(JSON.stringify({runtimeSha256:crypto.createHash('sha256').update(js).digest('hex'),scope:'VM com contrato de transação simulado e rollback, não IndexedDB nativo',checks},null,2));if(checks.some(x=>x.status!=='ok'))process.exitCode=1;
+})();

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import * as h from '../src/domain/history.mjs';
+const checks=[];const test=(name,fn)=>{try{fn();checks.push({name,status:'ok'})}catch(e){checks.push({name,status:'fail',detail:e.message})}};
+test('Importação ES independente',()=>{assert.equal(typeof h.recordDelta,'function');assert.equal(globalThis.document,undefined)});
+test('Sufixo de histórico válido',()=>{for(const k of [[],[4],[2,3,4]])assert(h.validHistoryKeys(k,5));for(const k of [[1,3,4],[2,3],[3,3,4],[4,5],['4']])assert(!h.validHistoryKeys(k,5))});
+test('Delta e inversão preservam registros e ordem',()=>{const a=[{id:'a',cents:1},{id:'b',cents:2}],b=[{id:'b',cents:3},{id:'c',cents:4}];assert.deepEqual(h.reverseRecords(b,h.recordDelta(a,b),h.recordOrder(a)),a)});
+test('Índice duplicado e delta inconsistente são rejeitados',()=>{assert.throws(()=>h.orderRecords([{id:'a'},{id:'a'}],['a','a']));assert.throws(()=>h.reverseRecords([{id:'a'}],{undoRemove:['a','a'],undoPut:[]},[]))});
+test('Igualdade JSON distingue chaves e valores',()=>{assert(h.sameJsonValue({a:[1],b:2},{b:2,a:[1]}));assert(!h.sameJsonValue({a:1},{b:1}));assert(!h.sameJsonValue([1,2],[2,1]))});
+console.log(JSON.stringify({moduleSha256:createHash('sha256').update(readFileSync(new URL('../src/domain/history.mjs',import.meta.url))).digest('hex'),scope:'Importação ESM real via Node',checks},null,2));if(checks.some(x=>x.status!=='ok'))process.exitCode=1;

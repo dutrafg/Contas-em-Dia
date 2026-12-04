@@ -1,0 +1,118 @@
+/* Relatórios usam os mesmos tokens e o mesmo contraste dos painéis existentes. */
+.report-filters,
+.report-summary,
+.report-columns {
+  display: grid;
+  gap: 12px;
+}
+.report-filters,
+.report-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+}
+.report-columns {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.report-results {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.report-filters label {
+  min-width: 0;
+  margin-top: 0;
+}
+.report-filters input,
+.report-filters select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+}
+.report-summary .card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report-summary .card strong {
+  font-size: clamp(1rem, 2vw, 1.45rem);
+}
+.report-table {
+  max-width: 100%;
+  overflow: auto;
+  margin-bottom: 12px;
+}
+.report-results .panel {
+  min-width: 0;
+}
+.report-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.report-table th,
+.report-table td {
+  padding: 9px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.report-table td:last-child,
+.report-table th:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.report-table td {
+  overflow-wrap: anywhere;
+}
+.report-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.report-amounts dd {
+  margin: 4px 0 0;
+  font-weight: 700;
+}
+.report-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.report-export label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  margin: 0;
+}
+.report-export input {
+  width: auto;
+}
+
+/* Mantém ambos os períodos visíveis sem sobrepor campos em telas estreitas. */
+.limit-editor-row .inline-limit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 8px;
+}
+.limit-editor-row .inline-limit input {
+  width: 100%;
+  min-width: 0;
+}
+.limit-row p {
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+
+/* O filtro não deve impor seu tamanho mínimo ao cabeçalho em telas estreitas. */
+@media (max-width: 520px) {
+  .panel-head:has(> select) {
+    flex-wrap: wrap;
+  }
+  .panel-head > select {
+    flex: 1 1 8rem;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+

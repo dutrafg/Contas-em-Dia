@@ -1,0 +1,228 @@
+/* Editor de categorias reutilizado na agenda e nos limites. */
+.categories-panel {
+  margin-top: 20px;
+}
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.inline-form label {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+.inline-form button {
+  flex: none;
+}
+.category-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 8px 20px;
+  margin-top: 22px;
+}
+.category-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.category-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.category-row .actions {
+  flex: none;
+  margin: 0;
+  gap: 4px;
+}
+.category-row button {
+  padding: 7px 9px !important;
+  font-size: 12px;
+}
+.category-picker {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+}
+.category-picker label {
+  flex: 1;
+  min-width: 0;
+}
+.category-picker button {
+  flex: none;
+  margin-bottom: 13px;
+}
+.category-tools {
+  padding: 12px 15px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #10221e;
+}
+.category-tools[hidden] {
+  display: none;
+}
+.category-tools small {
+  color: var(--muted);
+}
+@media (max-width: 520px) {
+  .inline-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .inline-form label,
+  .inline-form button {
+    width: 100%;
+  }
+  .category-picker {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .category-picker button {
+    margin: 0 0 12px;
+  }
+  .category-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* Mantém novos limites compactos e deixa a ação de salvar no fim da lista. */
+#limit-form .save-all-limits {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+}
+#limit-form .new-limit-row {
+  margin: 10px 0;
+}
+.inline-limit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inline-limit input {
+  flex: 1;
+}
+.inline-limit button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: #ff9ba0;
+}
+#add-limit-category {
+  margin-bottom: 10px;
+}
+@media (max-width: 520px) {
+  #limit-form {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+/* Mantém o diagnóstico simples no uso comum e recolhe os detalhes técnicos. */
+.diagnostic-simple {
+  border-color: #32635d;
+  background: linear-gradient(135deg, #17383b, #172536);
+}
+.diagnostic-simple h2 {
+  margin-bottom: 8px;
+}
+.diagnostic-simple p {
+  margin: 0;
+}
+.diagnostic-simple .diagnostic-actions {
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+.diagnostic-details {
+  margin-top: 16px;
+  color: #9cabb9;
+  font-size: 13px;
+}
+.diagnostic-details summary {
+  width: fit-content;
+  padding: 10px 0;
+  cursor: pointer;
+  color: #8ca0af;
+}
+.diagnostic-details[open] summary {
+  margin-bottom: 12px;
+}
+.diagnostic-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  margin: 12px 0 20px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #111f2e;
+}
+@media (max-width: 520px) {
+  .diagnostic-simple .diagnostic-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .diagnostic-simple .diagnostic-actions button {
+    width: 100%;
+  }
+}
+.schedule-options {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.schedule-options[hidden] {
+  display: none;
+}
+.schedule-options legend {
+  padding: 0 0.35rem;
+  color: var(--muted);
+}
+.schedule-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.schedule-options input[type="checkbox"] {
+  width: auto;
+}
+.schedule-options small {
+  color: var(--muted);
+}
+.link-button {
+  padding: 0.25rem 0;
+  color: var(--accent);
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+.alert-panel {
+  border-color: var(--accent);
+  margin-bottom: 16px;
+}
+.alert-panel p {
+  margin: 0.5rem 0;
+}
+.alert-notice {
+  width: 100%;
+  margin: 0 0 1rem;
+  padding: 0.7rem 1rem;
+  color: #071c18;
+  background: var(--accent);
+  border: 0;
+  border-radius: 12px;
+}
+
