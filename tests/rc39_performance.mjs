@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {performance} from 'node:perf_hooks';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {entrySearchModel as candidate} from '../src/domain/finance.mjs';
+// Oráculo independente: seleção seguida de ordenação estável, igual à semântica RC38.
+const typeOf=i=>i.portfolioEventId&&i.type==='entrada'?'resgate':i.type;
+function reference(items,filter,q,exact=null,requested=0){const key=v=>String(v||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');const term=key(q.text);const a=items.filter(i=>{let t=typeOf(i);return(filter==='todos'||filter===t||(filter==='previsto'&&i.status==='previsto'))&&(!q.category||i.category===q.category)&&(!q.status||i.status===q.status)&&(!q.first||i.date>=q.first)&&(!q.last||i.date<=q.last)&&(exact===null||i.cents===exact)&&(!term||key(i.title+' '+i.category+' '+(i.notes||'')+' '+(t==='resgate'?'resgate':'')).includes(term))}).sort((a,b)=>b.date.localeCompare(a.date));const pages=Math.max(1,Math.ceil(a.length/50)),page=Math.max(0,Math.min(Number.isInteger(requested)?requested:0,pages-1));return {count:a.length,page,pages,records:a.slice(page*50,page*50+50),advancedCount:[q.category,q.status,q.first,q.last,q.amount].filter(Boolean).length};}
+const checks=[],bench=[];const test=(name,f)=>{try{f();checks.push({name,status:'ok'})}catch(e){checks.push({name,status:'fail',detail:e.message})}};
+let seed=271828;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed};
+const item=(i,date)=>({id:String(i),title:i%2?'Compra':'Café',category:i%3?'Mercado':'Outros',type:i%5?'saida':'entrada',status:i%7?'realizado':'previsto',cents:100+i%10,date,notes:i%2?'Açúcar':'',...(i%10===0?{portfolioEventId:'p'}:{})});
+const many=Array.from({length:100000},(_,i)=>item(i,`2026-${String(rand()%12+1).padStart(2,'0')}-${String(rand()%28+1).padStart(2,'0')}`));
+const unique=Array.from({length:100000},(_,i)=>item(i,new Date(Date.UTC(1750,0,1)+(99999-i)*86400000).toISOString().slice(0,10)));
+const configs=[['todos',{},null,0],['todos',{},null,1999],['todos',{text:'acucar'},null,19],['resgate',{},null,2],['previsto',{category:'Mercado',first:'2026-03-01',last:'2026-10-30'},101,8],['entrada',{status:'realizado'},null,-2]];
+test('100 mil registros: equivalência em consultas e páginas extremas',()=>{for(const args of configs)assert.deepEqual(candidate(many,...args),reference(many,...args))});
+test('100 mil datas distintas e últimas páginas',()=>{for(const p of [0,19,1999,10000])assert.deepEqual(candidate(unique,'todos',{},null,p),reference(unique,'todos',{},null,p))});
+test('Empates estáveis e página cruzando dias',()=>{const items=Array.from({length:137},(_,i)=>item(i,i%2?'2026-12-02':'2026-12-01'));for(const p of [0,1,2,3])assert.deepEqual(candidate(items,'todos',{},null,p),reference(items,'todos',{},null,p))});
+test('200 consultas determinísticas comparadas ao oráculo',()=>{const items=many.slice(0,800);for(let n=0;n<200;n++){const filter=['todos','entrada','saida','resgate','previsto'][rand()%5],q={text:['','cafe','açúcar','resgate'][rand()%4],category:['','Mercado','Outros'][rand()%3]},exact=rand()%2?null:100+rand()%10,p=rand()%20;assert.deepEqual(candidate(items,filter,q,exact,p),reference(items,filter,q,exact,p))}});
+const median=a=>a.sort((a,b)=>a-b)[Math.floor(a.length/2)];
+for(const [name,items,args] of [['datas repetidas, consulta sem texto',many,['todos',{},null,1000]],['datas repetidas, consulta textual',many,['todos',{text:'cafe'},null,19]],['datas distintas',unique,['todos',{},null,1500]]]){for(let i=0;i<3;i++){reference(items,...args);candidate(items,...args)}const times=[[],[]];for(let i=0;i<9;i++){for(const k of [i%2,1-i%2]){const start=performance.now();[reference,candidate][k](items,...args);times[k].push(performance.now()-start)}}const [beforeMs,afterMs]=times.map(median);bench.push({name,records:items.length,repetitions:9,beforeMs,afterMs,changePercent:(afterMs/beforeMs-1)*100})}
+console.log(JSON.stringify({moduleSha256:createHash('sha256').update(readFileSync(new URL('../src/domain/finance.mjs',import.meta.url))).digest('hex'),node:process.version,scope:'microbenchmark local, sem DOM ou armazenamento; mediana de 9 execuções alternadas',checks,bench},null,2));if(checks.some(x=>x.status!=='ok'))process.exitCode=1;

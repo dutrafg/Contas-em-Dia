@@ -1,18 +1,9 @@
 {
-  "name": "contas-em-dia",
-  "version": "1.6.8",
+  "name": "contas-em-dia-rc41-homologacao",
   "private": true,
-  "type": "module",
+  "version": "1.7.0-rc.41",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
-    "test": "node --test tests/*.test.mjs",
-    "html": "node scripts/build-html.cjs",
-    "preview": "vite preview --host 0.0.0.0"
-  },
-  "devDependencies": {
-    "linkedom": "^0.18.12",
-    "prettier": "^3.6.2",
-    "vite": "^6.3.0"
+    "build": "python3 build.py dist-npm",
+    "test": "python3 tests/run_checks.py dist-test"
   }
 }

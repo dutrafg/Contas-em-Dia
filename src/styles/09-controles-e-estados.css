@@ -1,0 +1,251 @@
+/* Controles compactos e estados derivados dos tokens das cinco paletas. */
+.ui-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  vertical-align: middle;
+}
+nav .ui-icon { width: 20px; height: 20px; }
+.navigation-shell { display: contents; }
+.nav-step[hidden] { display: none; }
+:root[data-palette] :is(button.primary, button.secondary, button.icon-button, .nav-step) {
+  border-radius: 10px;
+  font-weight: 650;
+}
+:root[data-palette] :is(button.primary, button.secondary) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  line-height: 1.3;
+  text-align: center;
+}
+:root[data-palette] :is(button.icon-button, .nav-step, #prev, #next) {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+  border: 1px solid var(--divider);
+  background: var(--field);
+  color: var(--text);
+}
+:root[data-palette] .nav-step[hidden] { display: none; }
+:root[data-palette] :is(button.icon-button, .nav-step, #prev, #next):hover {
+  border-color: var(--accent);
+  background: var(--rail);
+}
+.symbol .ui-icon { width: 17px; height: 17px; }
+.report-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.report-filter-bar label,
+.report-filter-bar select { margin: 0; }
+.report-filter-bar button { align-self: end; }
+#report-advanced { margin-top: 6px; }
+#report-advanced > summary {
+  min-height: 44px;
+  cursor: pointer;
+  align-content: center;
+  color: var(--text);
+  font-weight: 650;
+  border-radius: 8px;
+}
+#report-advanced .ui-icon { margin-inline: 3px; }
+#report-advanced[open] .report-filters {
+  border-top: 1px solid var(--divider);
+  padding-top: 10px;
+}
+.report-filter-count {
+  padding: 4px 7px;
+  margin-inline-start: 6px;
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--rail);
+  font-size: .75rem;
+}
+.report-filter-range {
+  margin: 0;
+  color: var(--subtext);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+.budget-usage {
+  border-radius: 10px;
+  padding: 11px;
+  background: var(--field);
+  border: 1px solid var(--divider);
+  min-width: 0;
+  --budget-fill: var(--accent);
+}
+.budget-usage.warning { --budget-fill: #945000; }
+[data-scheme="dark"] .budget-usage.warning { --budget-fill: #ffc86a; }
+.budget-usage.danger { --budget-fill: var(--danger-tone); }
+.budget-usage-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.budget-usage-heading strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.budget-usage-heading span {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-inline-start: 3px solid var(--budget-fill);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 2px 7px;
+  font-size: .75rem;
+}
+.budget-meter {
+  display: flex;
+  height: 12px;
+  background: var(--soft);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 9px 0;
+}
+.budget-meter > span { display: block; }
+.budget-actual { background: var(--budget-fill); }
+.budget-forecast {
+  background: repeating-linear-gradient(135deg, var(--border) 0 4px, var(--surface) 4px 8px);
+}
+.budget-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0;
+}
+.budget-values dt { color: var(--subtext); font-size: .75rem; }
+.budget-values :is(.budget-value-actual, .budget-value-forecast) dt::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 5px;
+  border-radius: 2px;
+  vertical-align: 0;
+}
+.budget-value-actual dt::before { background: var(--budget-fill); }
+.budget-value-forecast dt::before {
+  border: 1px solid var(--border);
+  background: repeating-linear-gradient(135deg, var(--border) 0 2px, var(--surface) 2px 4px);
+}
+.budget-values dd {
+  margin: 2px 0 0;
+  font-size: .86rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.empty-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px;
+  margin-block: 8px;
+  border-radius: 10px;
+  background: var(--field);
+  border: 1px dashed var(--border);
+  color: var(--text);
+  font-size: .9rem;
+}
+.empty-state > div { min-width: 0; }
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  color: var(--text);
+  background: var(--rail);
+  border-radius: 8px;
+}
+.empty-state p { margin: 4px 0 0; color: var(--subtext); font-size: .82rem; }
+
+@media (max-width: 760px) {
+  .navigation-shell {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--divider);
+  }
+  :root[data-palette] .navigation-shell nav {
+    flex: 1;
+    border-bottom: 0;
+  }
+  :root[data-palette] .nav-step {
+    min-width: 40px;
+    margin: 4px 2px;
+    border-color: var(--border);
+  }
+  .nav-step[aria-disabled="true"] { opacity: .44; }
+  nav .ui-icon { width: 17px; height: 17px; }
+}
+
+/* Refinamento da hierarquia: o patrimônio consolidado ocupa uma linha inteira no celular. */
+.portfolio-summary { grid-template-columns: repeat(3,minmax(0,1fr)); align-items:stretch; }
+:root[data-palette] .portfolio-summary .portfolio-total { background:var(--rail); border-inline-start:3px solid var(--accent); }
+.portfolio-summary .card { min-width:0; }
+.portfolio-summary .card strong { overflow-wrap:anywhere; }
+#report-snapshot { color:var(--subtext); font-size:.82rem; margin-block:12px; }
+@media(max-width:760px) {
+ .portfolio-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .portfolio-summary .portfolio-total { grid-column:1/-1; }
+ .portfolio-summary .portfolio-total strong { font-size:clamp(1.35rem,5vw,1.8rem); }
+ .heading { margin-bottom:16px; }
+ .heading p { margin-block:4px; }
+}
+
+/* Orçamento: a projeção não altera o consumo realizado nem o estado do limite. */
+:root[data-palette] .budget-projection-warning { margin:10px 0 0; padding:10px 12px; border-radius:8px; background:var(--field); border:1px solid var(--border); color:var(--text); font-size:.82rem; line-height:1.45; }
+:root[data-palette] .report-summary .report-closing { background:var(--rail); border-inline-start:3px solid var(--accent); }
+.report-summary .report-closing strong { font-size:clamp(1.3rem,2.5vw,1.85rem); }
+@media(max-width:760px) { .report-summary .report-closing { grid-column:1/-1; } }
+
+/* O fluxo em coluna não deve herdar a base flex horizontal de 180px. */
+@media(max-width:520px) { .inline-form label { flex:0 0 auto; } }
+/* Preserve datas e valores inteiros; a rolagem fica na tabela, não na página. */
+.report-scroll-hint { display:none; }
+@media(max-width:760px) { .report-scroll-hint { display:block; margin-block:8px; } .report-table[aria-label="Lançamentos filtrados"] table { min-width:620px; } }
+.report-table[aria-label="Lançamentos filtrados"] td:first-child { white-space:nowrap; }
+
+/* Resumo e Agenda: hierarquia de compromissos e movimento líquido por dia. */
+.commitments-panel h3 { display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.9rem;margin:14px 0 8px; }
+.commitments-panel h3 span { color:var(--subtext);font-variant-numeric:tabular-nums; }
+.commitments-overdue { border-inline-start:3px solid var(--danger-tone);padding:0 10px;margin:12px 0; }
+.commitments-overdue h3 { color:var(--danger-tone); }
+.calendar-month-meta { display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;font-size:.8rem;color:var(--subtext); }
+.calendar-month-meta button { padding:6px 14px;flex:none; }
+.day-net { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px; }
+.day-net>div { min-width:0;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--field); }
+.day-net span { display:block;font-size:.78rem;color:var(--subtext);line-height:1.35; }
+.day-net strong { display:block;margin-top:6px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums; }
+@media(max-width:350px) { .day-net {grid-template-columns:minmax(0,1fr);} }
+
+/* RC38: controles de consulta, hierarquia dos ajustes e formulários. */
+.entry-result-count { margin: 12px 0 6px; padding-block: 8px; border-bottom: 1px solid var(--divider); font-weight: 650; }
+.entry-pager { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px; }
+.entry-pager button {min-height:44px;padding-inline:10px;}
+.page-status {text-align:center;font-size:.8rem;color:var(--subtext);overflow-wrap:anywhere;}
+@media(max-width:350px) { .entry-pager {grid-template-columns:1fr 1fr;} .page-status {grid-column:1/-1;grid-row:1;} }
+#entry-advanced-toggle .ui-icon { width:16px; height:16px; vertical-align:middle; margin-inline-end:4px; }
+:root[data-palette] .settings-group > summary { display:grid; grid-template-columns:40px minmax(0,1fr) 20px; align-items:center; gap:12px; min-height:68px; list-style:none; }
+.settings-group > summary::-webkit-details-marker { display:none; }
+.settings-icon { width:40px;height:40px;display:grid;place-items:center;background:var(--rail);color:var(--text);border-radius:10px; }
+.settings-icon .ui-icon { width:21px;height:21px; }
+.settings-group > summary .settings-label small { margin:3px 0 0;line-height:1.4; }
+.settings-chevron .ui-icon { width:18px;height:18px; }
+.settings-group[open] > summary .settings-chevron { transform:rotate(90deg); }
+#entry-form :is(input:not([type=checkbox]),select,textarea) { min-height:44px; }
+#entry-form > .actions { justify-content:flex-end; }
+#entry-form > .actions .primary { flex:1;max-width:260px; }
+@media(max-width:520px) { #entry-form > .actions .primary {max-width:none;} .settings-group > summary { gap:8px; } }
+
+/* Objetivos patrimoniais: mesma paleta, sem duplicar indicadores de saldo. */
+.objectives-panel{margin:16px 0}.objectives-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.objective-group{min-width:0;border:1px solid var(--divider);background:var(--field);border-radius:12px;padding:14px}.objective-group h3{font-size:15px;margin:0 0 10px}.objective-total{display:block;font-size:1.35rem;overflow-wrap:anywhere}.objective-group small{display:block;color:var(--subtext);line-height:1.45}.objective-record{border-top:1px solid var(--divider);margin-top:12px;padding-top:12px;overflow-wrap:anywhere}.objective-record progress{display:block;width:100%;height:10px;margin:9px 0;accent-color:var(--accent)}.objective-record .secondary{min-height:44px;width:100%}.objective-record .spread{gap:8px;flex-wrap:wrap}.objective-record .hint{margin:8px 0}

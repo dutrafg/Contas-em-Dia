@@ -1,0 +1,12 @@
+"""Contraste medido nos estilos computados pelo Chromium, sem boot de armazenamento."""
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import json,sys,hashlib
+build=Path(sys.argv[1]);out=Path(sys.argv[2]);html=build.read_text();css=html.split('<style>',1)[1].split('</style>',1)[0];checks=[]
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=__import__('os').environ.get('CED_CHROMIUM') or __import__('shutil').which('chromium'),args=['--no-sandbox']);page=b.new_page();page.set_content('<style>'+css+'</style><header><span class="brand"><small>Versão</small></span></header><nav><button class="active">Resumo</button><button>Agenda</button></nav><main><div class="heading"><div><p class="eyebrow">Visão geral</p></div><button class="primary">Novo</button></div><div class="panel"><p class="hint">Texto</p><strong class="green">Receita</strong><strong class="red">Despesa</strong><strong class="blue">Aporte</strong><input value="Texto"></div></main>')
+ for palette in ['esmeralda','midnight','ocean','minimal','slate']:
+  for scheme in ['light','dark']:
+   rows=page.evaluate('''([palette,scheme])=>{document.documentElement.dataset.palette=palette;document.documentElement.dataset.scheme=scheme;const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});function rgba(c){ctx.clearRect(0,0,1,1);ctx.fillStyle=c;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data]}function luminance(v){return v.slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)}function bg(el){for(let n=el;n;n=n.parentElement){const v=rgba(getComputedStyle(n).backgroundColor);if(v[3]===255)return v}return [255,255,255,255]}return ['.brand small','nav .active','nav button:not(.active)','.eyebrow','.primary','.hint','.green','.red','.blue','input'].map(sel=>{let el=document.querySelector(sel),a=luminance(rgba(getComputedStyle(el).color)),b=luminance(bg(el));return {selector:sel,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}})}''',[palette,scheme]);checks.extend({'palette':palette,'scheme':scheme,**x,'status':'ok' if x['ratio']>=4.5 else 'fail'} for x in rows)
+ b.close()
+out.write_text(json.dumps({'buildSha256':hashlib.sha256(build.read_bytes()).hexdigest(),'scope':'100 pares de texto/fundo computados no Chromium; não é auditoria WCAG integral','checks':checks},ensure_ascii=False,indent=2));print('total',len(checks),'falhas',[x for x in checks if x['status']=='fail']);sys.exit(any(x['status']=='fail' for x in checks))

@@ -1,0 +1,30 @@
+{
+  "runtimeSha256": "7f646e8376ef6e76ec752980c237fd58f4cd5506bfe514d3a775b92a48f56b5b",
+  "scope": "Node VM, armazenamento em memória e WebCrypto Node; não é homologação nativa",
+  "checks": [
+    {
+      "name": "Base ausente com quarentena não permite inicialização destrutiva",
+      "status": "ok"
+    },
+    {
+      "name": "Falhas sucessivas não substituem a primeira cópia de recuperação",
+      "status": "ok"
+    },
+    {
+      "name": "Restauração explícita com base ausente preserva cópia de recuperação no histórico",
+      "status": "ok"
+    },
+    {
+      "name": "Importação recusa recorrência patrimonial incompatível com o formulário",
+      "status": "ok"
+    },
+    {
+      "name": "Exclusões de recorrência exigem data original e ID únicos da série",
+      "status": "ok"
+    },
+    {
+      "name": "Envelope verificado limita bytes UTF-8 antes de calcular checksum",
+      "status": "ok"
+    }
+  ]
+}

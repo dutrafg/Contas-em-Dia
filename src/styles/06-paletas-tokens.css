@@ -1,0 +1,178 @@
+/* As paletas compartilham componentes; o modo define apenas a variante dos tokens. */
+:root[data-palette] {
+  --text: #f0f4f6;
+  --subtext: #b9c8cb;
+  --danger-tone: #ffb3b8;
+  --success-tone: #9bf2b5;
+  --info-tone: #a9d7ff;
+  --field: color-mix(in srgb, var(--surface) 75%, var(--canvas));
+  --rail: color-mix(in srgb, var(--surface) 80%, var(--accent) 20%);
+  --outline: color-mix(in srgb, var(--accent) 66%, var(--surface));
+  --panel-shadow: 0 12px 30px rgb(0 0 0 / 12%);
+  --panel-radius: 16px;
+  --on-brand: #10131a;
+}
+:root[data-palette="esmeralda"] {
+  --canvas: #0e1a17;
+  --surface: #162522;
+  --border: #45625a;
+  --accent: #70e5bb;
+}
+:root[data-palette="midnight"] {
+  --canvas: #09090b;
+  --surface: #19191d;
+  --border: #4d4d59;
+  --accent: #f1c43f;
+}
+:root[data-palette="ocean"] {
+  --canvas: #0f172a;
+  --surface: #18283f;
+  --border: #506787;
+  --accent: #9accff;
+}
+:root[data-palette="minimal"] {
+  --canvas: #17211e;
+  --surface: #202c28;
+  --border: #53665d;
+  --accent: #a9e6cb;
+}
+:root[data-palette="slate"] {
+  --canvas: #18202b;
+  --surface: #243040;
+  --border: #58697c;
+  --accent: #c0d5ec;
+}
+
+:root[data-palette][data-scheme="light"] {
+  --text: #182525;
+  --subtext: #47575a;
+  --on-brand: #fff;
+  --success-tone: #126139;
+  --danger-tone: #9a2534;
+  --info-tone: #254f83;
+  --panel-shadow: 0 2px 8px rgb(20 32 45 / 5%);
+}
+:root[data-palette="esmeralda"][data-scheme="light"] {
+  --canvas: #eff5f1;
+  --surface: #fff;
+  --border: #8fa599;
+  --accent: #06694c;
+}
+:root[data-palette="midnight"][data-scheme="light"] {
+  --canvas: #f2eee5;
+  --surface: #fffdf7;
+  --border: #a89b7d;
+  --accent: #735006;
+}
+:root[data-palette="ocean"][data-scheme="light"] {
+  --canvas: #e9f1fc;
+  --surface: #fff;
+  --border: #91a4bb;
+  --accent: #195b96;
+}
+:root[data-palette="minimal"][data-scheme="light"] {
+  --canvas: #f5f4ef;
+  --surface: #fff;
+  --border: #9ba8a0;
+  --accent: #087b5a;
+}
+:root[data-palette="slate"][data-scheme="light"] {
+  --canvas: #e2e8f0;
+  --surface: #f8fafc;
+  --border: #8998ac;
+  --accent: #475569;
+}
+
+:root[data-palette],
+:root[data-palette] body {
+  color: var(--text);
+  background: var(--canvas);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-palette][data-scheme="light"] {
+  color-scheme: light;
+}
+:root[data-palette][data-scheme="dark"] {
+  color-scheme: dark;
+}
+:root[data-palette] :is(header, nav, .card, .panel, dialog) {
+  color: var(--text);
+  background: var(--surface);
+}
+:root[data-palette] :is(.card, .panel, dialog) {
+  border-color: var(--border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+:root[data-palette] .highlight {
+  background: var(--field);
+}
+:root[data-palette]
+  :is(
+    .brand small,
+    .hint,
+    .heading p,
+    .card span,
+    .card small,
+    .forecast-card label,
+    label,
+    nav button,
+    .item-info small,
+    .diagnostic-row small
+  ) {
+  color: var(--subtext);
+}
+:root[data-palette] :is(nav .active, nav button:hover) {
+  color: var(--text);
+  background: var(--rail);
+}
+:root[data-palette]
+  :is(
+    input,
+    select,
+    textarea,
+    .secondary,
+    .delete,
+    .actions button:not(.primary):not(.secondary)
+  ) {
+  color: var(--text);
+  background: var(--field);
+  border-color: var(--border);
+}
+:root[data-palette] .delete {
+  color: var(--danger-tone) !important;
+}
+:root[data-palette] :is(.green, .amount.entrada) {
+  color: var(--success-tone);
+}
+:root[data-palette] :is(.red, .amount.saida) {
+  color: var(--danger-tone);
+}
+:root[data-palette] :is(.blue, .amount.investimento) {
+  color: var(--info-tone);
+}
+:root[data-palette] .toast {
+  background: var(--accent);
+  color: var(--on-brand);
+}
+:root[data-palette] :focus-visible {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+}
+:root[data-palette] .report-table:focus-visible {
+  outline-offset: -2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+:root[data-palette] :is(.weekday, .limit-row small) {
+  color: var(--subtext);
+}
+:root[data-palette]
+  :is(.alert-notice, .panel-head button:not(.primary), [data-remove-limit]) {
+  color: var(--text);
+  background: var(--field);
+  border-color: var(--border);
+}
+
