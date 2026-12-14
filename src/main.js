@@ -1,3 +1,4 @@
+import { bindBudgetSimulator } from "./modules/budget-simulator.js";
 import "./style.css";
 import { log as event, captureErrors } from "./core/logger.js";
 import { createViews } from "./modules/views.js";
@@ -401,6 +402,7 @@ function shift(n) {
 }
 // Conecta navegação, filtros, calendário, limites, backups e diagnóstico aos controles da tela.
 function bind() {
+  bindBudgetSimulator(document, event);
   // Reconecta o cancelamento de parcelas após renderizar ou filtrar o histórico.
   const bindInstallmentCancellation = () =>
     document
