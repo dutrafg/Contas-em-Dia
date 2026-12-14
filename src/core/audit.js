@@ -279,10 +279,13 @@ export function auditSync(data, backupStatus = "", options = {}) {
           notes: "",
         });
         const fixture = { recurring: [series], items: [] };
-        materializeRecurring(fixture, today, 1);
-        const paused = pauseRecurring(fixture, series.id, today);
+        // A série começa no dia 10; use a data do próprio cenário para
+        // não confundir previsões antigas (preservadas) com futuras.
+        const scenarioDate = series.anchor;
+        materializeRecurring(fixture, scenarioDate, 1);
+        const paused = pauseRecurring(fixture, series.id, scenarioDate);
         const stoppedCount = fixture.items.length;
-        const resumed = resumeRecurring(fixture, series.id, today);
+        const resumed = resumeRecurring(fixture, series.id, scenarioDate);
         return paused && !series.paused && stoppedCount === 0 && resumed > 0;
       },
       "Pausa preserva a série; retomada recria previsões",
