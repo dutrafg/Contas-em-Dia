@@ -1,0 +1,23 @@
+# Changelog
+
+## 2.0.0-rc.1 — R02 a R10 (2026-12-27)
+- **R02 — Design System e interface:** biblioteca de componentes reutilizáveis (`Button`, `Input`, `Select`, `Badge`, `ProgressBar`, `Modal`, `EmptyState`, `Toast` com ação de desfazer) com áreas de toque >= 44px e contraste WCAG 2.2 AA.
+- **R03 — Receitas e reservas:** motor e tela de receitas (salário, personal trainer com cadastro simplificado de alunos, outras), cálculo automático de 10% e 30% sobre recebimentos confirmados e preservação histórica.
+- **R04 — Despesas, categorias e mercado:** CRUD completo de despesas (criar, editar, duplicar, excluir com desfazer, pesquisar, filtrar), gestão/arquivamento seguro de categorias e seção dedicada de controle de mercado.
+- **R05 — Cartões e faturas:** múltiplos cartões (limite bancário vs pessoal), parcelamento exato sem teto de 12 meses, prévia de faturas futuras, visão por competência vs data da compra, pagamento total/parcial sem duplicação e estorno.
+- **R06 — Orçamentos, limites e projeções:** faixas exatas (<=74%, 75–89%, 90–99%, 100%, >100%), simulação pré-confirmação sem ocultar excessos e motor de projeções auditável com proteção de baixa amostragem.
+- **R07 — Investimentos e emergência:** CDB Banco Inter (252 dias úteis, IR/IOF regressivos documentados, conciliação real vs estimado, atualização opcional CDI BCB com fallback offline) e proteção/reposição da reserva de emergência separada.
+- **R08 — Estatísticas, agenda e dashboard definitivo:** Recharts com carregamento sob demanda (`React.lazy`), gráficos reais sem dados fictícios, agenda financeira e dashboard consolidado.
+- **R09 — Estabilidade, segurança e diagnóstico:** backup JSON versionado com checksum FNV-1a, restauração atômica com backup preventivo, exportação CSV, sincronização entre abas (`BroadcastChannel`) e Central de Diagnóstico integrada em banco isolado.
+- **R10 — Homologação e limpeza final:** remoção de exports ociosos (0 itens no Knip), 17/17 testes Vitest aprovados (incluindo carga isolada de 100 / 1.000 / 10.000 registros), build PWA validado e pacote de auditoria independente gerado.
+
+## 2.0.0-beta.1 — R01 (2026-12-27)
+- Fundação técnica, esquema Dexie v1, tokens CSS Variables, navegação responsiva e PWA básica.
+
+## 2.0.0-rc.3 — R19 a R23 (2026-12-27)
+
+- R19: referência civil por competência, caixa acumulado, reserva pendente sem duplicidade, projeções por dias decorridos.
+- R20: vencimento em meses curtos, integridade de despesas de cartão, ranking por perspectiva, limite global pessoal, registro parcial de pagamento, recorrências mensais idempotentes.
+- R21: revisão monotônica no mesmo commit das mutações de domínio, validação semântica de backup, proteção de relações, histórico CDI por data, conciliação desatualizada identificada.
+- R22: dashboard mobile prioriza limites; navegação, modal e temas; 28 cenários E2E individualizados; novas verificações D15–D18.
+- R23: versão, lockfile, documentação, testes, limpeza e build candidata. Ver matriz e evidências para itens não homologados integralmente.
