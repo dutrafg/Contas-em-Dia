@@ -105,28 +105,28 @@ it('B17 — compromissos vencidos, pago parcial e compra futura não duplicam ca
     resgates: [],
     despesas: [
       {
-        competencia: '2026-12',
+        competencia: '2027-01',
         situacao: 'prevista',
-        data: '2026-12-28',
+        data: '2027-01-28',
         valorCentavos: 5000,
       },
     ] as Despesa[],
     comprasCartao: [
-      { id: 'c', dataCompra: '2027-01-05' },
-      { id: 'futura', dataCompra: '2027-01-30' },
+      { id: 'c', dataCompra: '2027-02-05' },
+      { id: 'futura', dataCompra: '2027-02-28' },
     ] as import('@/domain/types/finance').CompraCartao[],
     parcelasCartao: [
       { compraCartaoId: 'c', faturaId: 'fat', valorCentavos: 10000 },
       { compraCartaoId: 'futura', faturaId: 'fat', valorCentavos: 70000 },
     ] as import('@/domain/types/finance').ParcelaCartao[],
     faturas: [
-      { id: 'fat', dataVencimento: '2027-01-25' },
+      { id: 'fat', dataVencimento: '2027-02-25' },
     ] as import('@/domain/types/finance').Fatura[],
     pagamentosFatura: [
-      { faturaId: 'fat', dataPagamento: '2027-01-21', valorCentavos: 4000 },
+      { faturaId: 'fat', dataPagamento: '2027-02-21', valorCentavos: 4000 },
     ] as PagamentoFatura[],
   };
-  expect(calcularCompromissosAte(b, '2027-01', '2027-01-26')).toEqual({
+  expect(calcularCompromissosAte(b, '2027-02', '2027-02-26')).toEqual({
     despesasPendentesCentavos: 5000,
     faturasPendentesCentavos: 6000,
     totalCentavos: 11000,

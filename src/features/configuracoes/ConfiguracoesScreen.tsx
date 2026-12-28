@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import {
   Archive,
   Database,
@@ -31,7 +31,11 @@ import {
 } from '@/data/repositories/despesaRepository';
 import { formatarDataBR } from '@/domain/finance/date';
 import type { TemaPreferido } from '@/domain/types/finance';
-import { DiagnosticoPanel } from '@/features/diagnostico/DiagnosticoPanel';
+const DiagnosticoPanel = lazy(() =>
+  import('@/features/diagnostico/DiagnosticoPanel').then((m) => ({
+    default: m.DiagnosticoPanel,
+  }))
+);
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 import {
   exportarBackupJson,
@@ -108,6 +112,7 @@ export function ConfiguracoesScreen() {
 
   async function handleExportarJson() {
     const json = await exportarBackupJson();
+    await atualizarConfiguracao({ ultimoBackupSolicitadoEm: new Date().toISOString() });
     baixarArquivo(
       json,
       `contas-em-dia-backup-${new Date().toISOString().slice(0, 10)}.json`,
@@ -167,6 +172,27 @@ export function ConfiguracoesScreen() {
 
   return (
     <div className="space-y-6">
+      <nav
+        aria-label="Seções de configurações"
+        className="flex flex-wrap gap-2"
+      >
+        {[
+          { href: '#cfg-preferencias', rotulo: 'Preferências' },
+          { href: '#cfg-categorias', rotulo: 'Categorias' },
+          { href: '#cfg-dados', rotulo: 'Dados e backups' },
+          { href: '#cfg-avancado', rotulo: 'Avançado' },
+        ].map((sec) => (
+          <a
+            key={sec.href}
+            href={sec.href}
+            className="inline-flex min-h-[38px] items-center rounded-pill border border-line-subtle bg-surface-primary px-3.5 text-xs font-medium text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary"
+          >
+            {sec.rotulo}
+          </a>
+        ))}
+      </nav>
+
+      <div id="cfg-preferencias" className="scroll-mt-20" />
       {/* Aparência */}
       <Card>
         <h2 className="text-base font-semibold text-ink-primary">Aparência</h2>
@@ -236,6 +262,7 @@ export function ConfiguracoesScreen() {
         </form>
       </Card>
 
+      <div id="cfg-categorias" className="scroll-mt-20" />
       {/* Categorias */}
       <Card className="space-y-4">
         <h2 className="text-base font-semibold text-ink-primary">
@@ -365,7 +392,29 @@ export function ConfiguracoesScreen() {
       </Card>
 
       {/* Central de Diagnóstico */}
-      <DiagnosticoPanel />
+      <section id="cfg-avancado" className="scroll-mt-20 space-y-3">
+        <Card>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold text-ink-primary">
+              Avançado — Central de Diagnóstico e auditoria local
+            </summary>
+            <p className="mt-1 text-xs text-ink-secondary">
+              Ferramenta técnica de verificação de integridade financeira, cálculos e armazenamento local.
+            </p>
+            <div className="mt-4">
+              <Suspense
+                fallback={
+                  <p className="text-xs text-ink-muted">
+                    Carregando Central de Diagnóstico...
+                  </p>
+                }
+              >
+                <DiagnosticoPanel />
+              </Suspense>
+            </div>
+          </details>
+        </Card>
+      </section>
 
       <p className="text-center text-xs text-ink-muted">
         Contas em Dia {VERSAO_APLICATIVO} — {REVISAO_ATUAL}

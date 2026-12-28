@@ -9,7 +9,12 @@ import {
   gerarChaveUnicaOrcamento,
   type ContasDatabase,
 } from '@/data/database/schema';
-import { obterCompetencia } from '@/domain/finance/date';
+import {
+  DATA_INICIO_EDICAO_2027,
+  obterCompetencia,
+  validarDataDentroDaEdicao,
+} from '@/domain/finance/date';
+import { MAX_CENTAVOS_SEGUROS } from '@/domain/finance/money';
 import type {
   Categoria,
   Centavos,
@@ -44,12 +49,25 @@ export async function criarDespesa(
   entrada: NovaDespesaInput,
   database: ContasDatabase = db
 ): Promise<Despesa> {
-  if (entrada.valorCentavos <= 0 || !Number.isSafeInteger(entrada.valorCentavos)) {
-    throw new RangeError('Valor da despesa deve ser positivo em centavos inteiros.');
+  if (
+    entrada.valorCentavos <= 0 ||
+    !Number.isSafeInteger(entrada.valorCentavos) ||
+    entrada.valorCentavos > MAX_CENTAVOS_SEGUROS
+  ) {
+    throw new RangeError(
+      'Valor da despesa deve ser positivo em centavos inteiros dentro do limite seguro.'
+    );
+  }
+  if (!entrada.descricao.trim()) {
+    throw new RangeError('Descrição da despesa é obrigatória.');
   }
 
-  if (entrada.formaPagamento === 'credito' && !entrada.compraCartaoId)
-    throw new Error('Selecione um cartão para registrar compra no crédito.');
+  if (
+    entrada.formaPagamento === 'credito' &&
+    entrada.situacao === 'realizada' &&
+    !entrada.compraCartaoId
+  )
+    throw new Error('Selecione um cartão para registrar compra realizada no crédito.');
   const agoraIso = new Date().toISOString();
   const despesa: Despesa = {
     id: gerarId('desp'),
@@ -71,8 +89,15 @@ export async function criarDespesa(
   };
 
   await alteracaoAtomica(database, async () => {
+    const config = await database.configuracoes.get('principal');
+    validarDataDentroDaEdicao(
+      despesa.data,
+      config?.dataInicioAcompanhamento ?? DATA_INICIO_EDICAO_2027
+    );
     if (!(await database.categorias.get(despesa.categoriaId)))
       throw new Error('Categoria inexistente.');
+    if (despesa.cartaoId && !(await database.cartoes.get(despesa.cartaoId)))
+      throw new Error('Cartão inexistente.');
     await database.despesas.add(despesa);
   });
   if (database === db) notificarAlteracaoDados();
@@ -81,23 +106,31 @@ export async function criarDespesa(
 
 export async function atualizarDespesa(
   despesa: Despesa,
-  database: ContasDatabase = db
+  database: ContasDatabase = db,
+  quantidadeParcelas = 1
 ): Promise<Despesa> {
   const original = await database.despesas.get(despesa.id);
   if (original?.compraCartaoId) {
+    if (original.atualizadoEm !== despesa.atualizadoEm) {
+      throw new Error('Despesa vinculada modificada em outra aba. Atualize a lista.');
+    }
     if (
       despesa.data !== original.data ||
       despesa.formaPagamento !== 'credito' ||
       despesa.situacao !== 'realizada'
-    )
+    ) {
       throw new Error(
-        'Compra vinculada: data, forma e situação não podem ser alteradas isoladamente.'
+        'Compra vinculada: data, forma e situação não podem ser alteradas isoladamente. Utilize o fluxo de estorno ou nova compra no cartão.'
       );
+    }
+    // A05: Só altera o valor original da compra se o usuário realmente alterou o valor;
+    // alterações não financeiras (descrição, categoria, estabelecimento) preservam o valor de origem mesmo com estorno parcial.
+    const alterouValor = despesa.valorCentavos !== original.valorCentavos;
     await editarCompraCartao(
       original.compraCartaoId,
       {
         descricao: despesa.descricao.replace(/ \(\d+x\)$/, ''),
-        valorTotalCentavos: despesa.valorCentavos,
+        ...(alterouValor ? { valorTotalCentavos: despesa.valorCentavos } : {}),
         categoriaId: despesa.categoriaId,
         estabelecimento: despesa.estabelecimento,
       },
@@ -105,10 +138,40 @@ export async function atualizarDespesa(
     );
     return (await database.despesas.get(despesa.id))!;
   }
-  if (despesa.formaPagamento === 'credito' || despesa.compraCartaoId)
+  // A previsão é convertida para uma compra vinculada sem duplicar a despesa.
+  if (
+    original?.situacao === 'prevista' &&
+    original.formaPagamento === 'credito' &&
+    despesa.formaPagamento === 'credito' &&
+    despesa.situacao === 'realizada'
+  ) {
+    if (!despesa.cartaoId)
+      throw new Error('Selecione um cartão em Registros antes de confirmar.');
+    await registrarCompraCartao(
+      {
+        cartaoId: despesa.cartaoId,
+        descricao: despesa.descricao,
+        valorTotalCentavos: despesa.valorCentavos,
+        quantidadeParcelas,
+        dataCompra: despesa.data,
+        categoriaId: despesa.categoriaId,
+        subcategoria: despesa.subcategoria,
+        estabelecimento: despesa.estabelecimento,
+        observacoes: despesa.observacoes,
+        previsao: { id: despesa.id, atualizadoEm: despesa.atualizadoEm },
+      },
+      database
+    );
+    return (await database.despesas.get(despesa.id))!;
+  }
+  if (
+    (despesa.formaPagamento === 'credito' && despesa.situacao === 'realizada') ||
+    despesa.compraCartaoId
+  )
     throw new Error('Registre a compra pelo cartão.');
   const atualizada: Despesa = {
     ...despesa,
+    cartaoId: despesa.formaPagamento === 'credito' ? despesa.cartaoId : undefined,
     competencia: obterCompetencia(despesa.data),
     atualizadoEm: new Date().toISOString(),
   };
@@ -120,12 +183,20 @@ export async function atualizarDespesa(
       existente.compraCartaoId
     )
       throw new Error('Despesa modificada em outra aba. Atualize a lista.');
+    const config = await database.configuracoes.get('principal');
+    validarDataDentroDaEdicao(
+      atualizada.data,
+      config?.dataInicioAcompanhamento ?? DATA_INICIO_EDICAO_2027
+    );
     if (
       !Number.isSafeInteger(atualizada.valorCentavos) ||
       atualizada.valorCentavos <= 0 ||
+      atualizada.valorCentavos > MAX_CENTAVOS_SEGUROS ||
       !(await database.categorias.get(atualizada.categoriaId))
     )
       throw new Error('Despesa inválida.');
+    if (atualizada.cartaoId && !(await database.cartoes.get(atualizada.cartaoId)))
+      throw new Error('Cartão inexistente.');
     await database.despesas.put(atualizada);
   });
   if (database === db) notificarAlteracaoDados();

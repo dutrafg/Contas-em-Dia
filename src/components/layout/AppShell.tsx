@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
   ChevronLeft,
   ChevronRight,
   CreditCard,
   Home,
   ListChecks,
+  Plus,
   RefreshCw,
   Settings,
   TrendingUp,
 } from 'lucide-react';
 import { useApp, type DestinoNavegacao } from '@/app/useApp';
 import { formatarCompetenciaBR } from '@/domain/finance/date';
+import { useToast } from '@/components/ui/useToast';
 import { usePwaUpdate } from '@/hooks/usePwaUpdate';
 
 interface ItemNavegacao {
@@ -38,7 +41,20 @@ const TITULOS_DESTINO: Record<DestinoNavegacao, string> = {
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { destino, setDestino, competencia, avancarMes, voltarMes } = useApp();
+  const {
+    destino,
+    setDestino,
+    competencia,
+    podeVoltarMes,
+    avancarMes,
+    voltarMes,
+    erroRecorrencia,
+    tentarNovamenteRecorrencias,
+    dispensarErroRecorrencia,
+    abrirLancamentoRapido,
+    lancamentoRapidoAberto,
+  } = useApp();
+  const { avisos } = useToast();
   const { atualizacaoDisponivel, aplicarAtualizacao, dispensarAviso } = usePwaUpdate();
 
   return (
@@ -58,6 +74,17 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
             <p className="truncate text-xs text-ink-muted">Edição 2027</p>
           </div>
+        </div>
+
+        <div className="px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => abrirLancamentoRapido('despesa')}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-control bg-accent px-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Novo lançamento</span>
+          </button>
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-3" aria-label="Seções do aplicativo">
@@ -103,7 +130,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Coluna principal aproveitando toda a largura disponível em telas maiores */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="safe-top sticky top-0 z-20 border-b border-line-subtle bg-surface-primary/95 backdrop-blur-sm">
-          <div className="flex min-h-[var(--header-height)] items-center justify-between gap-2 px-4 md:px-6">
+          <div className="flex min-h-[var(--header-height)] items-center justify-between gap-1.5 px-2.5 sm:px-4 md:px-6">
             <div className="min-w-0">
               <h1 className="truncate text-lg font-semibold tracking-tight text-ink-primary">
                 {TITULOS_DESTINO[destino]}
@@ -119,12 +146,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <button
                     type="button"
                     onClick={voltarMes}
+                    disabled={!podeVoltarMes}
                     aria-label="Mês anterior"
-                    className="flex h-11 w-9 sm:w-11 items-center justify-center rounded-pill text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary"
+                    title={
+                      podeVoltarMes
+                        ? 'Mês anterior'
+                        : 'Início do acompanhamento financeiro: janeiro de 2027'
+                    }
+                    className={`flex h-11 w-9 sm:w-11 items-center justify-center rounded-pill transition-colors ${
+                      podeVoltarMes
+                        ? 'text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary'
+                        : 'cursor-not-allowed text-ink-muted/40'
+                    }`}
                   >
                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  <span className="min-w-0 w-[96px] sm:w-[126px] px-1 text-center text-xs font-medium text-ink-primary sm:text-sm">
+                  <span className="min-w-0 w-[82px] sm:w-[126px] px-0.5 text-center text-xs font-medium text-ink-primary sm:text-sm">
                     {formatarCompetenciaBR(competencia)}
                   </span>
                   <button
@@ -153,6 +190,34 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             </div>
           </div>
+
+          {erroRecorrencia && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-semantic-danger/30 bg-semantic-danger/10 px-4 py-2 text-xs text-ink-primary md:px-6"
+            >
+              <span className="flex items-center gap-2 font-medium text-semantic-danger">
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {erroRecorrencia}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void tentarNovamenteRecorrencias()}
+                  className="min-h-[36px] rounded-control bg-semantic-danger px-3 text-xs font-medium text-white"
+                >
+                  Tentar novamente
+                </button>
+                <button
+                  type="button"
+                  onClick={dispensarErroRecorrencia}
+                  className="min-h-[36px] rounded-control px-2 text-xs font-medium text-ink-secondary hover:bg-surface-secondary"
+                >
+                  Dispensar
+                </button>
+              </div>
+            </div>
+          )}
 
           {atualizacaoDisponivel && (
             <div
@@ -183,10 +248,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </header>
 
-        <main className="flex-1 min-w-0 px-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] pt-4 md:px-6 md:pb-8 md:pt-6">
+        {avisos}
+        <main className="flex-1 min-w-0 px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-4 md:px-6 md:pb-8 md:pt-6">
           {children}
         </main>
       </div>
+
+      {/* Botão flutuante de lançamento rápido em smartphones (R38) */}
+      {!lancamentoRapidoAberto && destino !== 'configuracoes' && (
+        <button
+          type="button"
+          onClick={() => abrirLancamentoRapido('despesa')}
+          aria-label="Novo lançamento rápido"
+          className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-elevated transition-transform active:scale-95 md:hidden"
+        >
+          <Plus className="h-6 w-6" aria-hidden="true" />
+        </button>
+      )}
 
       {/* Navegação inferior com cinco destinos principais em smartphones */}
       <nav

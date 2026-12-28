@@ -102,6 +102,16 @@ export interface Cartao {
   atualizadoEm: string;
 }
 
+export interface EventoCompraCartao {
+  id: string;
+  tipo: 'estorno_parcial' | 'estorno_total' | 'edicao_valor' | 'edicao_metadados';
+  data: DataISO;
+  valorCentavos?: Centavos;
+  valorAnteriorCentavos?: Centavos;
+  observacao?: string;
+  registradoEm: string;
+}
+
 export interface CompraCartao {
   id: string;
   cartaoId: string;
@@ -115,6 +125,7 @@ export interface CompraCartao {
   estornada: boolean;
   valorEstornadoCentavos?: Centavos;
   observacoes?: string;
+  historicoEventos?: EventoCompraCartao[];
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -266,6 +277,7 @@ export interface Recorrencia {
   competenciasGeradas?: CompetenciaMensal[];
   categoriaId?: string;
   origemReceita?: OrigemReceita;
+  alunoId?: string;
   formaPagamento?: FormaPagamento;
   cartaoId?: string;
   criadoEm: string;
@@ -284,7 +296,22 @@ export interface ConfiguracaoSistema {
   dataTaxaCdiManual?: DataISO;
   serieHistoricaCdi?: PontoTaxaCdi[];
   alertasAtivos: boolean;
+  lembreteBackupDias?: number;
+  ultimoBackupSolicitadoEm?: string;
   atualizadoEm: string;
+}
+
+export interface FavoritoLancamento {
+  id: string;
+  tipo: 'despesa' | 'receita';
+  descricao: string;
+  categoriaId?: string;
+  valorSugeridoCentavos?: Centavos;
+  formaPagamento?: FormaPagamento;
+  estabelecimento?: string;
+  origemReceita?: OrigemReceita;
+  ordem: number;
+  criadoEm: string;
 }
 
 export interface MetadadoSistema {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_CENTAVOS_SEGUROS, MAX_PARCELAS_CARTAO } from '@/domain/finance/money';
 
 const dataIsoSchema = z
   .string()
@@ -9,8 +10,8 @@ const competenciaSchema = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Competência deve estar no formato AAAA-MM');
 
-const centavosPositivosSchema = z.number().int().safe().positive();
-const centavosNaoNegativosSchema = z.number().int().safe().min(0);
+const centavosPositivosSchema = z.number().int().safe().positive().max(MAX_CENTAVOS_SEGUROS);
+const centavosNaoNegativosSchema = z.number().int().safe().min(0).max(MAX_CENTAVOS_SEGUROS);
 const idObrigatorio = z.string().trim().min(1);
 const timestampSchema = z.string().min(1);
 
@@ -42,6 +43,8 @@ export const configuracaoSistemaSchema = z.object({
   percentualReservaSalario: z.number().min(0).max(100),
   percentualReservaPersonal: z.number().min(0).max(100),
   tema: temaPreferidoSchema,
+  lembreteBackupDias: z.number().int().min(0).max(365).optional(),
+  ultimoBackupSolicitadoEm: timestampSchema.optional(),
   instituicaoCdbPadrao: z.string().trim().min(1).max(80),
   percentualCdiPadrao: z.number().min(1).max(300),
   taxaCdiAnualManual: z.number().min(0).max(100).optional(),
@@ -138,7 +141,7 @@ export const compraCartaoSchema = z.object({
   cartaoId: idObrigatorio,
   descricao: z.string().trim().min(1).max(160),
   valorTotalCentavos: centavosPositivosSchema,
-  quantidadeParcelas: z.number().int().min(1).max(120),
+  quantidadeParcelas: z.number().int().min(1).max(MAX_PARCELAS_CARTAO),
   dataCompra: dataIsoSchema,
   categoriaId: idObrigatorio,
   subcategoria: z.string().optional(),
@@ -146,6 +149,19 @@ export const compraCartaoSchema = z.object({
   estornada: z.boolean(),
   valorEstornadoCentavos: centavosNaoNegativosSchema.optional(),
   observacoes: z.string().optional(),
+  historicoEventos: z
+    .array(
+      z.object({
+        id: idObrigatorio,
+        tipo: z.enum(['estorno_parcial', 'estorno_total', 'edicao_valor', 'edicao_metadados']),
+        data: dataIsoSchema,
+        valorCentavos: centavosNaoNegativosSchema.optional(),
+        valorAnteriorCentavos: centavosNaoNegativosSchema.optional(),
+        observacao: z.string().optional(),
+        registradoEm: timestampSchema,
+      })
+    )
+    .optional(),
   criadoEm: timestampSchema,
   atualizadoEm: timestampSchema,
 });
@@ -155,8 +171,8 @@ export const parcelaCartaoSchema = z.object({
   compraCartaoId: idObrigatorio,
   cartaoId: idObrigatorio,
   faturaId: idObrigatorio,
-  numeroParcela: z.number().int().min(1),
-  totalParcelas: z.number().int().min(1),
+  numeroParcela: z.number().int().min(1).max(MAX_PARCELAS_CARTAO),
+  totalParcelas: z.number().int().min(1).max(MAX_PARCELAS_CARTAO),
   valorCentavos: centavosNaoNegativosSchema,
   valorEstornadoCentavos: centavosNaoNegativosSchema.optional(),
   competencia: competenciaSchema,
@@ -291,6 +307,7 @@ export const recorrenciaSchema = z.object({
   competenciasGeradas: z.array(competenciaSchema).optional(),
   categoriaId: idObrigatorio.optional(),
   origemReceita: origemReceitaSchema.optional(),
+  alunoId: idObrigatorio.optional(),
   formaPagamento: formaPagamentoSchema.optional(),
   cartaoId: idObrigatorio.optional(),
   criadoEm: timestampSchema,
@@ -301,4 +318,17 @@ export const metadadoSistemaSchema = z.object({
   chave: idObrigatorio,
   valor: z.string(),
   atualizadoEm: timestampSchema,
+});
+
+export const favoritoLancamentoSchema = z.object({
+  id: idObrigatorio,
+  tipo: z.enum(['despesa', 'receita']),
+  descricao: z.string().trim().min(1).max(120),
+  categoriaId: idObrigatorio.optional(),
+  valorSugeridoCentavos: centavosPositivosSchema.optional(),
+  formaPagamento: formaPagamentoSchema.optional(),
+  estabelecimento: z.string().trim().max(120).optional(),
+  origemReceita: origemReceitaSchema.optional(),
+  ordem: z.number().int().min(0),
+  criadoEm: timestampSchema,
 });

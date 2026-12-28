@@ -6,9 +6,16 @@ import {
   recalcularEstadoFatura,
   valorLiquidoParcela,
 } from '@/domain/finance/cartoes';
-import { deslocarCompetencia, obterCompetencia } from '@/domain/finance/date';
+import {
+  DATA_INICIO_EDICAO_2027,
+  deslocarCompetencia,
+  obterCompetencia,
+  validarDataDentroDaEdicao,
+} from '@/domain/finance/date';
+import { MAX_CENTAVOS_SEGUROS, MAX_PARCELAS_CARTAO } from '@/domain/finance/money';
 import type {
   Cartao,
+  EventoCompraCartao,
   Centavos,
   CompraCartao,
   CompetenciaMensal,
@@ -36,7 +43,8 @@ interface NovoCartaoInput {
 async function sincronizarFaturasAfetadas(
   database: ContasDatabase,
   faturaIds: Iterable<string>,
-  agoraIso: string
+  agoraIso: string,
+  dataReferencia?: DataISO
 ): Promise<void> {
   const unicos = Array.from(new Set(faturaIds));
   for (const faturaId of unicos) {
@@ -57,7 +65,14 @@ async function sincronizarFaturasAfetadas(
 
     const { situacao, creditoExcedenteCentavos } = recalcularEstadoFatura(
       totalParcelas,
-      totalPago
+      totalPago,
+      dataReferencia
+        ? {
+            dataFechamento: fatura.dataFechamento,
+            dataVencimento: fatura.dataVencimento,
+            dataReferencia,
+          }
+        : undefined
     );
 
     await database.faturas.put({
@@ -150,17 +165,65 @@ interface NovaCompraCartaoInput {
   subcategoria?: string;
   estabelecimento?: string;
   observacoes?: string;
+  /** Previsão a converter sem criar um segundo lançamento. */
+  previsao?: { id: string; atualizadoEm: string };
 }
 
+/** Registra compra e converte eventual previsão na mesma transação. */
 export async function registrarCompraCartao(
   entrada: NovaCompraCartaoInput,
   database: ContasDatabase = db
 ): Promise<{ compra: CompraCartao; parcelas: ParcelaCartao[] }> {
   const agoraIso = new Date().toISOString();
 
+  if (
+    !Number.isSafeInteger(entrada.valorTotalCentavos) ||
+    entrada.valorTotalCentavos <= 0 ||
+    entrada.valorTotalCentavos > MAX_CENTAVOS_SEGUROS
+  ) {
+    throw new RangeError('Valor total da compra inválido.');
+  }
+  if (
+    !Number.isInteger(entrada.quantidadeParcelas) ||
+    entrada.quantidadeParcelas < 1 ||
+    entrada.quantidadeParcelas > MAX_PARCELAS_CARTAO
+  ) {
+    throw new RangeError(
+      `Quantidade de parcelas deve estar entre 1 e ${MAX_PARCELAS_CARTAO}.`
+    );
+  }
+  if (!entrada.descricao.trim()) {
+    throw new RangeError('Descrição da compra é obrigatória.');
+  }
+
   const resultado = await alteracaoAtomica(database, async () => {
+    const config = await database.configuracoes.get('principal');
+    validarDataDentroDaEdicao(
+      entrada.dataCompra,
+      config?.dataInicioAcompanhamento ?? DATA_INICIO_EDICAO_2027
+    );
     const cartao = await database.cartoes.get(entrada.cartaoId);
     if (!cartao) throw new Error('Cartão não encontrado.');
+    if (!(await database.categorias.get(entrada.categoriaId))) {
+      throw new Error('Categoria inexistente.');
+    }
+
+    const previsao = entrada.previsao
+      ? await database.despesas.get(entrada.previsao.id)
+      : undefined;
+    if (
+      entrada.previsao &&
+      (!previsao ||
+        previsao.situacao !== 'prevista' ||
+        previsao.compraCartaoId ||
+        previsao.formaPagamento !== 'credito' ||
+        previsao.atualizadoEm !== entrada.previsao.atualizadoEm)
+    ) {
+      throw new Error('Previsão alterada ou já confirmada. Atualize a lista.');
+    }
+    if (entrada.previsao && cartao.arquivado) {
+      throw new Error('Selecione um cartão ativo.');
+    }
 
     const compra: CompraCartao = {
       id: gerarId('cc'),
@@ -221,7 +284,7 @@ export async function registrarCompraCartao(
     await sincronizarFaturasAfetadas(database, faturasAfetadas, agoraIso);
 
     const despesaVinculada: Despesa = {
-      id: gerarId('desp'),
+      id: previsao?.id ?? gerarId('desp'),
       descricao:
         entrada.quantidadeParcelas > 1
           ? `${entrada.descricao.trim()} (${entrada.quantidadeParcelas}x)`
@@ -235,13 +298,14 @@ export async function registrarCompraCartao(
       estabelecimento: entrada.estabelecimento?.trim() || undefined,
       cartaoId: cartao.id,
       compraCartaoId: compra.id,
-      tipo: 'variavel',
+      tipo: previsao?.tipo ?? 'variavel',
       situacao: 'realizada',
       observacoes: entrada.observacoes?.trim() || undefined,
-      criadoEm: agoraIso,
+      criadoEm: previsao?.criadoEm ?? agoraIso,
       atualizadoEm: agoraIso,
     };
-    await database.despesas.add(despesaVinculada);
+    if (previsao) await database.despesas.put(despesaVinculada);
+    else await database.despesas.add(despesaVinculada);
 
     return { compra, parcelas: parcelasCriadas };
   });
@@ -298,12 +362,27 @@ export async function editarCompraCartao(
       }
     }
 
+    const eventoEdicao: EventoCompraCartao = {
+      id: gerarId('evcc'),
+      tipo: novoValor !== compra.valorTotalCentavos ? 'edicao_valor' : 'edicao_metadados',
+      data: compra.dataCompra,
+      valorCentavos: novoValor !== compra.valorTotalCentavos ? novoValor : undefined,
+      valorAnteriorCentavos:
+        novoValor !== compra.valorTotalCentavos ? compra.valorTotalCentavos : undefined,
+      observacao:
+        novoValor !== compra.valorTotalCentavos
+          ? 'Alteração de valor total da compra'
+          : 'Alteração de descrição/categoria/estabelecimento',
+      registradoEm: agoraIso,
+    };
+
     const novaCompra: CompraCartao = {
       ...compra,
       descricao: novaDesc,
       categoriaId: alteracoes.categoriaId ?? compra.categoriaId,
       estabelecimento: alteracoes.estabelecimento ?? compra.estabelecimento,
       valorTotalCentavos: novoValor,
+      historicoEventos: [...(compra.historicoEventos ?? []), eventoEdicao],
       atualizadoEm: agoraIso,
     };
     await database.comprasCartao.put(novaCompra);
@@ -405,6 +484,11 @@ export async function pagarFatura(
   const agoraIso = new Date().toISOString();
 
   const faturaAtualizada = await alteracaoAtomica(database, async () => {
+    const config = await database.configuracoes.get('principal');
+    validarDataDentroDaEdicao(
+      dataPagamento,
+      config?.dataInicioAcompanhamento ?? DATA_INICIO_EDICAO_2027
+    );
     const fatura = await database.faturas.get(faturaId);
     if (!fatura) throw new Error('Fatura não encontrada.');
 
@@ -444,7 +528,7 @@ export async function pagarFatura(
     };
     await database.pagamentosFatura.add(pagamento);
 
-    await sincronizarFaturasAfetadas(database, [fatura.id], agoraIso);
+    await sincronizarFaturasAfetadas(database, [fatura.id], agoraIso, dataPagamento);
     const atualizada = await database.faturas.get(fatura.id);
     if (!atualizada) throw new Error('Fatura não encontrada após atualização.');
     return atualizada;
@@ -459,17 +543,32 @@ export async function pagarFatura(
  */
 export async function estornarCompraCartao(
   compraCartaoId: string,
-  database: ContasDatabase = db
+  database: ContasDatabase = db,
+  dataEvento?: DataISO
 ): Promise<void> {
   const agoraIso = new Date().toISOString();
   await alteracaoAtomica(database, async () => {
     const compra = await database.comprasCartao.get(compraCartaoId);
     if (!compra) return;
 
+    const saldoRestanteEstorno = Math.max(
+      0,
+      compra.valorTotalCentavos - (compra.valorEstornadoCentavos ?? 0)
+    );
+    const eventoEstorno: EventoCompraCartao = {
+      id: gerarId('evcc'),
+      tipo: 'estorno_total',
+      data: dataEvento ?? compra.dataCompra,
+      valorCentavos: saldoRestanteEstorno,
+      valorAnteriorCentavos: compra.valorTotalCentavos,
+      observacao: 'Estorno integral da compra',
+      registradoEm: agoraIso,
+    };
     await database.comprasCartao.put({
       ...compra,
       estornada: true,
       valorEstornadoCentavos: compra.valorTotalCentavos,
+      historicoEventos: [...(compra.historicoEventos ?? []), eventoEstorno],
       atualizadoEm: agoraIso,
     });
 
@@ -501,7 +600,8 @@ export async function estornarCompraCartao(
 export async function estornarParcialCompraCartao(
   compraCartaoId: string,
   valorEstornoCentavos: Centavos,
-  database: ContasDatabase = db
+  database: ContasDatabase = db,
+  dataEvento?: DataISO
 ): Promise<void> {
   if (valorEstornoCentavos <= 0 || !Number.isSafeInteger(valorEstornoCentavos)) {
     throw new RangeError('Valor de estorno parcial inválido.');
@@ -521,10 +621,22 @@ export async function estornarParcialCompraCartao(
     const novoEstornadoTotal = jaEstornado + valorEstornoCentavos;
     const estornadaTotalmente = novoEstornadoTotal >= compra.valorTotalCentavos;
 
+    const eventoParcial: EventoCompraCartao = {
+      id: gerarId('evcc'),
+      tipo: estornadaTotalmente ? 'estorno_total' : 'estorno_parcial',
+      data: dataEvento ?? compra.dataCompra,
+      valorCentavos: valorEstornoCentavos,
+      valorAnteriorCentavos: compra.valorTotalCentavos,
+      observacao: estornadaTotalmente
+        ? 'Estorno parcial que completou 100% da compra'
+        : 'Estorno parcial registrado',
+      registradoEm: agoraIso,
+    };
     await database.comprasCartao.put({
       ...compra,
       valorEstornadoCentavos: novoEstornadoTotal,
       estornada: estornadaTotalmente,
+      historicoEventos: [...(compra.historicoEventos ?? []), eventoParcial],
       atualizadoEm: agoraIso,
     });
 

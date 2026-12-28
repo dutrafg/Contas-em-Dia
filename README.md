@@ -1,8 +1,8 @@
 # Contas em Dia 2.0 — Edição 2027
 
-**2.0.0-rc.3 · R23 — candidata para auditoria independente.**
+**2.0.0-rc.7 · R58 — candidata para homologação física.**
 
-Aplicativo local-first de finanças pessoais. Base R18 (pacote original), sem retorno à arquitetura 1.6.8. Candidata autorizada para testes em campo; homologação definitiva pendente (20 PASS, 8 WARN em B01–B28).
+Aplicativo local-first de finanças pessoais. Base R55, estabilizada na R58 sem novas funcionalidades. Homologação física pendente.
 
 ## Executar
 
@@ -21,8 +21,8 @@ React / TypeScript / Vite / Tailwind / CSS Variables; Dexie + IndexedDB; Zod; Re
 
 ## Continuidade
 
-Preservar o banco IndexedDB v2, UUIDs e backup. O ponto de partida está identificado pelos SHA-256 do pacote original e pela referência da main no relatório R23. Não publicar sem aprovação.
+Preservar o banco IndexedDB v3, UUIDs e backup. A R58 mantém o mesmo esquema da R55 e compatibilidade histórica. Não publicar sem aprovação.
 
 ## Recuperação da versão 1.6.8
 
-O banco da edição 2027 é separado. A versão anterior armazenava dados no localStorage; não importamos nem apagamos esses dados automaticamente. No mesmo domínio, abra `/legado/index.html` para consultar e exportar o backup da versão anterior. Referência de recuperação: `recovery-v1.6.8-20261227` (34b93b54298e9bfb5ff728ae79cd8be6bf67a54e). Não apague os dados do site. O relatório de auditoria descreve as oito limitações não resolvidas; a publicação é candidata de campo, não homologação integral.
+O banco da edição 2027 é separado. A versão anterior armazenava dados no localStorage; não importamos nem apagamos esses dados automaticamente. No mesmo domínio, abra `/legado/index.html` para consultar e exportar o backup da versão anterior. Referência de recuperação: `recovery-v1.6.8-20261227` (34b93b54298e9bfb5ff728ae79cd8be6bf67a54e). Não apague os dados do site. A publicação é candidata de campo, não homologação física integral.

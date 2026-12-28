@@ -32,6 +32,26 @@ export function obterDiasNoMes(competencia: CompetenciaMensal): number {
   return new Date(ano, mes, 0).getDate();
 }
 
+/** Separa gastos efetivos e compromissos do mês, usando a mesma data de corte em todas as telas. */
+export function separarMercadoMes(
+  despesas: Despesa[],
+  competencia: CompetenciaMensal,
+  referencia: string
+) {
+  const realizadas: Despesa[] = [];
+  let previstoCentavos = 0;
+  for (const d of despesas) {
+    if (d.competencia !== competencia || d.categoriaId !== CATEGORIA_MERCADO_ID) continue;
+    if (d.situacao === 'realizada' && d.data <= referencia) realizadas.push(d);
+    else previstoCentavos += d.valorCentavos;
+  }
+  return {
+    realizadas,
+    realizadoCentavos: realizadas.reduce((s, d) => s + d.valorCentavos, 0),
+    previstoCentavos,
+  };
+}
+
 export function calcularAnaliseMercado(
   despesasMercadoMes: Despesa[],
   limiteCentavos: Centavos,
@@ -39,10 +59,10 @@ export function calcularAnaliseMercado(
   diaReferencia: number
 ): AnaliseMercado {
   // B10: apenas despesas efetivamente realizadas entram na análise e projeção de mercado
-  const realizadas = despesasMercadoMes.filter((d) => d.situacao === 'realizada' && d.data <= `${competencia}-${String(diaReferencia).padStart(2, '0')}`);
-  const totalGastoCentavos = realizadas.reduce(
-    (acc, d) => acc + d.valorCentavos,
-    0
+  const { realizadas, realizadoCentavos: totalGastoCentavos } = separarMercadoMes(
+    despesasMercadoMes,
+    competencia,
+    `${competencia}-${String(diaReferencia).padStart(2, '0')}`
   );
   const avaliacao = avaliarLimite(totalGastoCentavos, limiteCentavos);
   const quantidadeCompras = realizadas.length;

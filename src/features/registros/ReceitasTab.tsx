@@ -1,3 +1,4 @@
+import { useApp } from '@/app/useApp';
 import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -29,6 +30,9 @@ export function ReceitasTab({
   onConfirmarRecebimento,
   onExcluirReceita,
 }: ReceitasTabProps) {
+  const { configuracao } = useApp();
+  const pctSalario = configuracao?.percentualReservaSalario ?? 10;
+  const pctPersonal = configuracao?.percentualReservaPersonal ?? 30;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -62,7 +66,7 @@ export function ReceitasTab({
         <EmptyState
           icone={<Plus className="h-6 w-6" aria-hidden="true" />}
           titulo="Nenhuma receita nesta competência"
-          descricao="Cadastre seu salário e recebimentos dos alunos. As reservas de 10% e 30% são calculadas automaticamente ao confirmar o recebimento."
+          descricao={`Cadastre seu salário principal e recebimentos como personal trainer. As reservas de ${pctSalario}% e ${pctPersonal}% são calculadas automaticamente ao confirmar o recebimento.`}
           acao={
             <Button onClick={onNovaReceita}>
               Cadastrar primeira receita

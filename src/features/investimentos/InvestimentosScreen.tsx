@@ -1,4 +1,4 @@
-import { formatarDataBR, referenciaCompetencia } from '@/domain/finance/date';
+import { dataPadraoCompetencia, formatarDataBR, referenciaCompetencia } from '@/domain/finance/date';
 import { useMemo, useState } from 'react';
 import { Landmark, Plus, RefreshCw } from 'lucide-react';
 import { useApp } from '@/app/useApp';
@@ -24,7 +24,7 @@ import {
 } from '@/data/repositories/investimentoRepository';
 import { resumirEmergencias } from '@/domain/finance/emergencia';
 import { calcularPosicaoCdb } from '@/domain/finance/investimentos';
-import { formatarMoedaBRL, reaisParaCentavos } from '@/domain/finance/money';
+import { formatarMoedaBRL, reaisParaCentavos, tentarConverterReaisParaCentavos } from '@/domain/finance/money';
 import { resumirReceitasCompetencia } from '@/domain/finance/receitas';
 import type { Aporte, Emergencia } from '@/domain/types/finance';
 import { EmergenciaTab } from '@/features/investimentos/EmergenciaTab';
@@ -48,29 +48,34 @@ export function InvestimentosScreen() {
   // Forms
   const [cdbNome, setCdbNome] = useState('CDB Liquidez Diária Inter');
   const [cdbCdi, setCdbCdi] = useState('100');
-  const [cdbData, setCdbData] = useState(`${competencia}-05`);
+  const [cdbData, setCdbData] = useState(() => dataPadraoCompetencia(competencia));
   const [cdbLiquidez, setCdbLiquidez] = useState<'diaria' | 'no_vencimento'>('diaria');
 
   const [apInvId, setApInvId] = useState('');
   const [apValor, setApValor] = useState('');
-  const [apData, setApData] = useState(`${competencia}-05`);
+  const [apData, setApData] = useState(() => dataPadraoCompetencia(competencia));
   const [apOrigem, setApOrigem] = useState<Aporte['origemRecurso']>('reserva_salario');
   const [apReservaId, setApReservaId] = useState('');
 
   const [resgInvId, setResgInvId] = useState('');
   const [resgValor, setResgValor] = useState('');
-  const [resgData, setResgData] = useState(`${competencia}-15`);
+  const [resgIr, setResgIr] = useState('');
+  const [resgIof, setResgIof] = useState('');
+  const [resgLiquido, setResgLiquido] = useState('');
+  const [resgTributosDesconhecidos, setResgTributosDesconhecidos] = useState(false);
+  const [resgData, setResgData] = useState(() => dataPadraoCompetencia(competencia));
   const [resgMotivo, setResgMotivo] = useState('');
 
   const [dataConciliacao, setDataConciliacao] = useState(
     referenciaCompetencia(competencia)
   );
+  const [naturezaConciliacao, setNaturezaConciliacao] = useState<'liquido' | 'bruto'>('liquido');
   const [saldoBancoInput, setSaldoBancoInput] = useState('');
   const [cdiManualInput, setCdiManualInput] = useState(
     configuracao?.taxaCdiAnualManual ? String(configuracao.taxaCdiAnualManual) : ''
   );
 
-  const [emgData, setEmgData] = useState(`${competencia}-10`);
+  const [emgData, setEmgData] = useState(() => dataPadraoCompetencia(competencia));
   const [emgValor, setEmgValor] = useState('');
   const [emgMotivo, setEmgMotivo] = useState('');
   const [emgOrigem, setEmgOrigem] =
@@ -98,6 +103,14 @@ export function InvestimentosScreen() {
 
   const patrimonioTotal = posicoes.reduce(
     (acc, item) => acc + item.posicao.patrimonioConsideradoCentavos,
+    0
+  );
+  const totalAportadoCdb = posicoes.reduce(
+    (acc, item) => acc + item.posicao.totalAportadoCentavos,
+    0
+  );
+  const rendimentoBrutoTotal = posicoes.reduce(
+    (acc, item) => acc + (item.posicao.rendimentoBrutoEstimadoCentavos ?? 0),
     0
   );
 
@@ -132,17 +145,58 @@ export function InvestimentosScreen() {
     [dados.emergencias, competencia, dataRef]
   );
 
+  function abrirModalCdb() {
+    setCdbNome('CDB Liquidez Diária Inter');
+    setCdbCdi('100');
+    setCdbData(dataPadraoCompetencia(competencia));
+    setCdbLiquidez('diaria');
+    setModalCdb(true);
+  }
+
+  function abrirModalAporte() {
+    setApInvId(dados.investimentos[0]?.id ?? '');
+    setApValor('');
+    setApData(dataPadraoCompetencia(competencia));
+    setApOrigem('reserva_salario');
+    setApReservaId('');
+    setModalAporte(true);
+  }
+
+  function abrirModalResgate() {
+    setResgInvId(dados.investimentos[0]?.id ?? '');
+    setResgValor('');
+    setResgIr('');
+    setResgIof('');
+    setResgLiquido('');
+    setResgTributosDesconhecidos(false);
+    setResgData(dataPadraoCompetencia(competencia));
+    setResgMotivo('');
+    setModalResgate(true);
+  }
+
+  function abrirModalEmergencia() {
+    setEmgData(dataPadraoCompetencia(competencia));
+    setEmgValor('');
+    setEmgMotivo('');
+    setEmgOrigem('externa_pre_2027');
+    setModalEmergencia(true);
+  }
+
   async function salvarCdb(e: React.FormEvent) {
     e.preventDefault();
-    await criarInvestimentoCdb({
-      nome: cdbNome,
-      instituicao: configuracao?.instituicaoCdbPadrao ?? 'Banco Inter',
-      percentualCdi: Number(cdbCdi) || 100,
-      dataInicio: cdbData,
-      liquidez: cdbLiquidez,
-    });
-    setModalCdb(false);
-    notificar('CDB Banco Inter cadastrado.', 'success');
+    try {
+      await criarInvestimentoCdb({
+        nome: cdbNome,
+        instituicao: configuracao?.instituicaoCdbPadrao ?? 'Banco Inter',
+        percentualCdi: Number(cdbCdi) || 100,
+        dataInicio: cdbData,
+        liquidez: cdbLiquidez,
+      });
+      setModalCdb(false);
+      notificar('CDB cadastrado com sucesso.', 'success');
+    } catch (err: unknown) {
+      notificar(err instanceof Error ? err.message : 'Erro ao cadastrar CDB.', 'error');
+    }
   }
 
   async function salvarAporte(e: React.FormEvent) {
@@ -164,21 +218,76 @@ export function InvestimentosScreen() {
     }
   }
 
+  const saldoDisponivelResgate = useMemo(() => {
+    const inv = dados.investimentos.find((i) => i.id === resgInvId);
+    if (!inv || !resgData) return null;
+    try {
+      const pos = calcularPosicaoCdb(
+        inv,
+        dados.aportes,
+        dados.resgates,
+        {
+          taxaCdiAnualConstante: configuracao?.taxaCdiAnualManual,
+          serieHistoricaCdi: configuracao?.serieHistoricaCdi,
+        },
+        resgData
+      );
+      return Math.max(
+        pos.principalRemanescenteCentavos,
+        pos.saldoBrutoEstimadoCentavos,
+        pos.saldoConciliadoAjustadoCentavos ?? 0
+      );
+    } catch {
+      return null;
+    }
+  }, [dados.investimentos, dados.aportes, dados.resgates, configuracao, resgInvId, resgData]);
+
+  const liquidoCalculadoPreview = useMemo(() => {
+    if (resgTributosDesconhecidos) return null;
+    const brutoRes = tentarConverterReaisParaCentavos(resgValor);
+    if (!brutoRes.ok) return null;
+    const irRes = resgIr.trim() ? tentarConverterReaisParaCentavos(resgIr) : { ok: true as const, centavos: 0 };
+    const iofRes = resgIof.trim() ? tentarConverterReaisParaCentavos(resgIof) : { ok: true as const, centavos: 0 };
+    if (!irRes.ok || !iofRes.ok) return null;
+    const liq = brutoRes.centavos - irRes.centavos - iofRes.centavos;
+    return liq >= 0 ? liq : null;
+  }, [resgValor, resgIr, resgIof, resgTributosDesconhecidos]);
+
   async function salvarResgate(e: React.FormEvent) {
     e.preventDefault();
     try {
+      const valorBrutoCentavos = reaisParaCentavos(resgValor);
+      const irCentavos = !resgTributosDesconhecidos && resgIr.trim() ? reaisParaCentavos(resgIr) : undefined;
+      const iofCentavos = !resgTributosDesconhecidos && resgIof.trim() ? reaisParaCentavos(resgIof) : undefined;
+      const valorLiquidoCentavos = resgLiquido.trim()
+        ? reaisParaCentavos(resgLiquido)
+        : !resgTributosDesconhecidos
+          ? valorBrutoCentavos - (irCentavos ?? 0) - (iofCentavos ?? 0)
+          : undefined;
+
       await registrarResgate({
         investimentoId: resgInvId,
         data: resgData,
-        valorBrutoCentavos: reaisParaCentavos(resgValor),
+        valorBrutoCentavos,
+        irCentavos,
+        iofCentavos,
+        valorLiquidoCentavos,
+        tributosDesconhecidos: resgTributosDesconhecidos,
         motivo: resgMotivo || undefined,
       });
       setModalResgate(false);
       setResgValor('');
+      setResgIr('');
+      setResgIof('');
+      setResgLiquido('');
+      setResgTributosDesconhecidos(false);
       setResgMotivo('');
-      notificar('Resgate registrado.', 'info');
-    } catch {
-      notificar('Verifique os dados do resgate.', 'error');
+      notificar('Resgate registrado e valor líquido creditado no caixa.', 'success');
+    } catch (erro) {
+      notificar(
+        erro instanceof Error ? erro.message : 'Verifique os dados do resgate.',
+        'error'
+      );
     }
   }
 
@@ -189,7 +298,8 @@ export function InvestimentosScreen() {
       await conciliarSaldoBanco(
         modalConciliar,
         reaisParaCentavos(saldoBancoInput),
-        dataConciliacao
+        dataConciliacao,
+        naturezaConciliacao
       );
       setModalConciliar(null);
       setSaldoBancoInput('');
@@ -248,33 +358,27 @@ export function InvestimentosScreen() {
 
         <div className="flex flex-wrap gap-2">
           {aba === 'emergencia' ? (
-            <Button onClick={() => setModalEmergencia(true)}>
+            <Button onClick={abrirModalEmergencia}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Registrar retirada
             </Button>
           ) : (
             <>
-              <Button variant="secondary" onClick={() => setModalCdb(true)}>
+              <Button variant="secondary" onClick={abrirModalCdb}>
                 <Landmark className="h-4 w-4" aria-hidden="true" />
                 Novo CDB
               </Button>
               {dados.investimentos.length > 0 && (
                 <>
                   <Button
-                    onClick={() => {
-                      setApInvId(dados.investimentos[0]?.id ?? '');
-                      setModalAporte(true);
-                    }}
+                    onClick={abrirModalAporte}
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     Aportar
                   </Button>
                   <Button
                     variant="secondary"
-                    onClick={() => {
-                      setResgInvId(dados.investimentos[0]?.id ?? '');
-                      setModalResgate(true);
-                    }}
+                    onClick={abrirModalResgate}
                   >
                     Resgatar
                   </Button>
@@ -302,10 +406,45 @@ export function InvestimentosScreen() {
                   {configuracao?.taxaCdiAnualManual
                     ? `${configuracao.taxaCdiAnualManual}% a.a. (${configuracao.dataTaxaCdiManual ? formatarDataBR(configuracao.dataTaxaCdiManual) : 'manual'})`
                     : 'Não informado — estimativas de rendimento só são calculadas com taxa real.'}
+                  {(configuracao?.serieHistoricaCdi?.length ?? 0) > 0 && (
+                    <span>
+                      {' · '}Série BCB SGS 12/4389 ({configuracao?.serieHistoricaCdi?.length}{' '}
+                      pontos em cache)
+                    </span>
+                  )}
+                  {typeof navigator !== 'undefined' && !navigator.onLine && (
+                    <span className="text-semantic-warning"> · Modo offline (cache local preservado)</span>
+                  )}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-end gap-2">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="rounded-control bg-surface-canvas px-3 py-2">
+                  <p className="text-[11px] text-ink-muted">Total aportado</p>
+                  <p className="tabular-money text-sm font-semibold text-ink-primary">
+                    {formatarMoedaBRL(totalAportadoCdb)}
+                  </p>
+                </div>
+                <div className="rounded-control bg-surface-canvas px-3 py-2">
+                  <p className="text-[11px] text-ink-muted">Rendimento estimado</p>
+                  <p className="tabular-money text-sm font-semibold text-semantic-positive">
+                    +{formatarMoedaBRL(rendimentoBrutoTotal)}
+                  </p>
+                </div>
+                <div className="rounded-control bg-surface-canvas px-3 py-2">
+                  <p className="text-[11px] text-ink-muted">Reserva pendente</p>
+                  <p className="tabular-money text-sm font-semibold text-accent">
+                    {formatarMoedaBRL(resumoReservasMes.reservaPendenteCentavos)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <details className="mt-4 border-t border-line-subtle pt-3">
+              <summary className="cursor-pointer text-xs font-medium text-ink-secondary hover:text-ink-primary">
+                Configurar taxa CDI e sincronização com o Banco Central
+              </summary>
+              <div className="mt-3 flex flex-wrap items-end gap-2">
                 <Input
                   label="CDI anual (%)"
                   value={cdiManualInput}
@@ -351,7 +490,7 @@ export function InvestimentosScreen() {
                   Atualizar BCB
                 </Button>
               </div>
-            </div>
+            </details>
           </Card>
 
           {posicoes.length === 0 ? (
@@ -359,7 +498,7 @@ export function InvestimentosScreen() {
               icone={<Landmark className="h-6 w-6" aria-hidden="true" />}
               titulo="Nenhum CDB cadastrado"
               descricao="Cadastre seu CDB do Banco Inter para registrar aportes, conciliar o saldo real e estimar IR e IOF."
-              acao={<Button onClick={() => setModalCdb(true)}>Cadastrar CDB</Button>}
+              acao={<Button onClick={abrirModalCdb}>Cadastrar CDB</Button>}
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -590,9 +729,18 @@ export function InvestimentosScreen() {
               </option>
             ))}
           </Select>
+          {saldoDisponivelResgate !== null && (
+            <p className="rounded-control bg-surface-canvas px-3 py-2 text-xs text-ink-secondary">
+              Saldo verificável disponível na data:{' '}
+              <strong className="tabular-money text-ink-primary">
+                {formatarMoedaBRL(saldoDisponivelResgate)}
+              </strong>
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Valor bruto (R$)"
+              inputMode="decimal"
               required
               value={resgValor}
               onChange={(e) => setResgValor(e.target.value)}
@@ -606,6 +754,49 @@ export function InvestimentosScreen() {
               onChange={(e) => setResgData(e.target.value)}
             />
           </div>
+          <label className="flex items-center gap-2 text-xs text-ink-secondary">
+            <input
+              type="checkbox"
+              checked={resgTributosDesconhecidos}
+              onChange={(e) => setResgTributosDesconhecidos(e.target.checked)}
+            />
+            Tributos desconhecidos (informar apenas o valor líquido creditado)
+          </label>
+          {!resgTributosDesconhecidos && (
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="IR retido (R$)"
+                inputMode="decimal"
+                value={resgIr}
+                onChange={(e) => setResgIr(e.target.value)}
+                placeholder="0,00"
+              />
+              <Input
+                label="IOF retido (R$)"
+                inputMode="decimal"
+                value={resgIof}
+                onChange={(e) => setResgIof(e.target.value)}
+                placeholder="0,00"
+              />
+            </div>
+          )}
+          <Input
+            label="Valor líquido creditado em conta (R$)"
+            inputMode="decimal"
+            required={resgTributosDesconhecidos}
+            value={resgLiquido}
+            onChange={(e) => setResgLiquido(e.target.value)}
+            placeholder={
+              liquidoCalculadoPreview !== null
+                ? formatarMoedaBRL(liquidoCalculadoPreview)
+                : '0,00'
+            }
+          />
+          <p className="text-xs text-ink-muted">
+            {!resgTributosDesconhecidos && liquidoCalculadoPreview !== null
+              ? `Conferência automática: ${formatarMoedaBRL(liquidoCalculadoPreview)}`
+              : 'Informe o valor líquido realmente creditado pelo banco.'}
+          </p>
           <Input
             label="Motivo (opcional)"
             value={resgMotivo}
@@ -634,8 +825,17 @@ export function InvestimentosScreen() {
             required
           />
 
+          <Select
+            label="Natureza do saldo informado"
+            value={naturezaConciliacao}
+            onChange={(e) => setNaturezaConciliacao(e.target.value as 'liquido' | 'bruto')}
+          >
+            <option value="liquido">Saldo líquido (após IR/IOF)</option>
+            <option value="bruto">Saldo bruto (antes de tributos)</option>
+          </Select>
           <Input
-            label="Saldo líquido exibido no aplicativo Banco Inter (R$)"
+            label={naturezaConciliacao === 'liquido' ? 'Saldo líquido exibido no aplicativo Banco Inter (R$)' : 'Saldo bruto exibido no aplicativo Banco Inter (R$)'}
+            inputMode="decimal"
             required
             value={saldoBancoInput}
             onChange={(e) => setSaldoBancoInput(e.target.value)}

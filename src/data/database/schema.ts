@@ -9,6 +9,7 @@ import type {
   Despesa,
   Emergencia,
   Fatura,
+  FavoritoLancamento,
   Investimento,
   MetadadoSistema,
   Orcamento,
@@ -21,7 +22,7 @@ import type {
 } from '@/domain/types/finance';
 
 const NOME_BANCO_PADRAO = 'ContasEmDia2027DB';
-export const VERSAO_ESQUEMA_ATUAL = 2;
+export const VERSAO_ESQUEMA_ATUAL = 3;
 
 export function gerarChaveUnicaOrcamento(
   competencia: string,
@@ -48,6 +49,7 @@ export class ContasDatabase extends Dexie {
   resgates!: EntityTable<Resgate, 'id'>;
   emergencias!: EntityTable<Emergencia, 'id'>;
   recorrencias!: EntityTable<Recorrencia, 'id'>;
+  favoritos!: EntityTable<FavoritoLancamento, 'id'>;
   configuracoes!: EntityTable<ConfiguracaoSistema, 'id'>;
   metadados!: EntityTable<MetadadoSistema, 'chave'>;
 
@@ -78,7 +80,7 @@ export class ContasDatabase extends Dexie {
     });
 
     // Versão 2 (R11 — B15): índice único composto lógico (&chaveUnica) em orçamentos + migração segura
-    this.version(VERSAO_ESQUEMA_ATUAL)
+    this.version(2)
       .stores({
         orcamentos:
           'id, &chaveUnica, [competencia+escopo], competencia, escopo, referenciaId',
@@ -122,6 +124,11 @@ export class ContasDatabase extends Dexie {
           });
         }
       });
+
+    // Versão 3 (R46): tabela local de favoritos de lançamento (migração não destrutiva)
+    this.version(VERSAO_ESQUEMA_ATUAL).stores({
+      favoritos: 'id, tipo, ordem, categoriaId',
+    });
   }
 }
 

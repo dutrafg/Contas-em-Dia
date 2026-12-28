@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0-rc.7 — R56–R58 (2026-12-28)
+
+- Receitas recorrentes identificadas pela competência prevista, preservando o mês seguinte em recebimentos atrasados.
+- Conversão atômica de compra prevista no cartão em compra vinculada, parcelas e fatura sem duplicação.
+- Regra temporal compartilhada para orçamento de mercado, limpeza do estado de favoritos, manifesto R58 e avisos de confirmação no fluxo da página.
+- Preservados os dados históricos, esquema v3 e a retirada da gestão de alunos da R55.
+- Testes de regressão e diagnóstico ampliados; homologação física ainda necessária.
+
 ## 2.0.0-rc.1 — R02 a R10 (2026-12-27)
 - **R02 — Design System e interface:** biblioteca de componentes reutilizáveis (`Button`, `Input`, `Select`, `Badge`, `ProgressBar`, `Modal`, `EmptyState`, `Toast` com ação de desfazer) com áreas de toque >= 44px e contraste WCAG 2.2 AA.
 - **R03 — Receitas e reservas:** motor e tela de receitas (salário, personal trainer com cadastro simplificado de alunos, outras), cálculo automático de 10% e 30% sobre recebimentos confirmados e preservação histórica.

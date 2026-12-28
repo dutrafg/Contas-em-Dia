@@ -1,3 +1,4 @@
+import { DATA_INICIO_EDICAO_2027 } from '@/domain/finance/date';
 import type {
   Receita,
   Despesa,
@@ -21,21 +22,77 @@ interface BaseSaldo {
   reservas: Reserva[];
 }
 
-/** Caixa acumulado: cartão só sai no pagamento. Reserva não aportada permanece comprometida.
- * Aportes de uma reserva específica podem ocorrer em competências posteriores.
+interface AlertaRegistrosLegados {
+  total: number;
+  receitas: number;
+  despesas: number;
+  aportes: number;
+  resgates: number;
+  pagamentosFatura: number;
+}
+
+/**
+ * Identifica registros anteriores ao início da edição (ex.: < 2027-01-01) sem excluí-los
+ * silenciosamente, permitindo aviso explícito na interface e exclusão do motor de saldo (A06).
  */
-export function calcularSaldoAte(base: BaseSaldo, referencia: DataISO) {
-  const recebidas = base.receitas.filter(
-    (r) =>
-      r.situacao === 'recebida' && (r.dataRecebimento ?? r.dataPrevista) <= referencia
-  );
+export function detectarRegistrosAnterioresAEdicao(
+  base: BaseSaldo,
+  dataInicio: DataISO = DATA_INICIO_EDICAO_2027
+): AlertaRegistrosLegados {
+  const receitas = base.receitas.filter(
+    (r) => (r.dataRecebimento ?? r.dataPrevista) < dataInicio
+  ).length;
+  const despesas = base.despesas.filter((d) => d.data < dataInicio).length;
+  const aportes = base.aportes.filter((a) => a.data < dataInicio).length;
+  const resgates = base.resgates.filter((r) => r.data < dataInicio).length;
+  const pagamentosFatura = base.pagamentosFatura.filter(
+    (p) => p.dataPagamento < dataInicio
+  ).length;
+
+  return {
+    total: receitas + despesas + aportes + resgates + pagamentosFatura,
+    receitas,
+    despesas,
+    aportes,
+    resgates,
+    pagamentosFatura,
+  };
+}
+
+/**
+ * Caixa acumulado a partir do início da edição (A06):
+ * - Ignora lançamentos anteriores a dataInicio sem apagá-los da base.
+ * - Compra no cartão só sai do caixa no pagamento da fatura.
+ * - Reserva não aportada permanece comprometida.
+ */
+export function calcularSaldoAte(
+  base: BaseSaldo,
+  referencia: DataISO,
+  dataInicio: DataISO = DATA_INICIO_EDICAO_2027
+) {
+  const recebidas = base.receitas.filter((r) => {
+    const dataEfetiva = r.dataRecebimento ?? r.dataPrevista;
+    return (
+      r.situacao === 'recebida' && dataEfetiva >= dataInicio && dataEfetiva <= referencia
+    );
+  });
   const ids = new Set(recebidas.map((r) => r.id));
   const despesas = base.despesas.filter(
-    (d) => d.situacao === 'realizada' && !d.compraCartaoId && d.data <= referencia
+    (d) =>
+      d.situacao === 'realizada' &&
+      !d.compraCartaoId &&
+      d.data >= dataInicio &&
+      d.data <= referencia
   );
-  const aportes = base.aportes.filter((a) => a.data <= referencia);
-  const resgates = base.resgates.filter((r) => r.data <= referencia);
-  const pagamentos = base.pagamentosFatura.filter((p) => p.dataPagamento <= referencia);
+  const aportes = base.aportes.filter(
+    (a) => a.data >= dataInicio && a.data <= referencia
+  );
+  const resgates = base.resgates.filter(
+    (r) => r.data >= dataInicio && r.data <= referencia
+  );
+  const pagamentos = base.pagamentosFatura.filter(
+    (p) => p.dataPagamento >= dataInicio && p.dataPagamento <= referencia
+  );
   const reservas = base.reservas.filter((r) => ids.has(r.receitaId));
   const soma = <T>(lista: T[], fn: (item: T) => number) =>
     lista.reduce((s, item) => s + fn(item), 0);
@@ -55,8 +112,10 @@ export function calcularSaldoAte(base: BaseSaldo, referencia: DataISO) {
   };
 }
 
-/** Obrigações pendentes até o fim da competência escolhida, inclusive atrasadas.
- * O pagamento efetivo permanece no caixa; somente o restante é reservado como compromisso. */
+/**
+ * Obrigações pendentes dentro da edição até o fim da competência escolhida, inclusive atrasadas.
+ * O pagamento efetivo permanece no caixa; somente o restante é reservado como compromisso.
+ */
 export function calcularCompromissosAte(
   base: BaseSaldo & {
     faturas: Fatura[];
@@ -64,18 +123,22 @@ export function calcularCompromissosAte(
     comprasCartao: CompraCartao[];
   },
   competencia: CompetenciaMensal,
-  ref: DataISO
+  ref: DataISO,
+  dataInicio: DataISO = DATA_INICIO_EDICAO_2027
 ) {
   const pendentes = base.despesas
     .filter(
       (d) =>
         !d.compraCartaoId &&
+        d.data >= dataInicio &&
         d.competencia <= competencia &&
         (d.situacao === 'prevista' || d.data > ref)
     )
     .reduce((s, d) => s + d.valorCentavos, 0);
   const compras = new Set(
-    base.comprasCartao.filter((c) => c.dataCompra <= ref).map((c) => c.id)
+    base.comprasCartao
+      .filter((c) => c.dataCompra >= dataInicio && c.dataCompra <= ref)
+      .map((c) => c.id)
   );
   const total = new Map<string, number>();
   const pago = new Map<string, number>();
@@ -87,10 +150,10 @@ export function calcularCompromissosAte(
           Math.max(0, p.valorCentavos - (p.valorEstornadoCentavos ?? 0))
       );
   for (const p of base.pagamentosFatura)
-    if (p.dataPagamento <= ref)
+    if (p.dataPagamento >= dataInicio && p.dataPagamento <= ref)
       pago.set(p.faturaId, (pago.get(p.faturaId) ?? 0) + p.valorCentavos);
   const faturas = base.faturas
-    .filter((f) => f.dataVencimento.slice(0, 7) <= competencia)
+    .filter((f) => f.dataVencimento >= dataInicio && f.dataVencimento.slice(0, 7) <= competencia)
     .reduce((s, f) => s + Math.max(0, (total.get(f.id) ?? 0) - (pago.get(f.id) ?? 0)), 0);
   return {
     despesasPendentesCentavos: pendentes,

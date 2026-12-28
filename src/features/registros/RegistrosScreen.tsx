@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
-import { Copy, Pencil, Plus, Search, Trash2, UserPlus } from 'lucide-react';
+import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useApp } from '@/app/useApp';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { CampoDinheiro } from '@/components/ui/CampoDinheiro';
+import { ConfirmacaoModal } from '@/components/ui/ConfirmacaoModal';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
@@ -21,17 +23,25 @@ import {
 import {
   confirmarRecebimentoReceita,
   criarReceita,
-  excluirAluno,
   excluirReceita,
-  salvarAluno,
 } from '@/data/repositories/receitaRepository';
-import { formatarDataBR, diaDecorridoCompetencia } from '@/domain/finance/date';
+import {
+  dataPadraoCompetencia,
+  formatarDataBR,
+  diaDecorridoCompetencia,
+  referenciaCompetencia,
+} from '@/domain/finance/date';
 import { simularImpactoLimite } from '@/domain/finance/limites';
-import { calcularAnaliseMercado, CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
+import {
+  calcularAnaliseMercado,
+  CATEGORIA_MERCADO_ID,
+  separarMercadoMes,
+} from '@/domain/finance/mercado';
 import { formatarMoedaBRL, reaisParaCentavos } from '@/domain/finance/money';
 import { resumirReceitasCompetencia } from '@/domain/finance/receitas';
 import type {
   Despesa,
+  Receita,
   FormaPagamento,
   OrigemReceita,
   SituacaoDespesa,
@@ -55,25 +65,31 @@ const FORMAS_PAGAMENTO: Array<{ id: FormaPagamento; rotulo: string }> = [
 ];
 
 export function RegistrosScreen() {
-  const { competencia } = useApp();
+  const { competencia, configuracao } = useApp();
   const { notificar } = useToast();
   const dados = useDadosFinanceiros();
 
   const [aba, setAba] = useState<AbaRegistros>('despesas');
   const [busca, setBusca] = useState('');
+  const [buscarTodosMeses, setBuscarTodosMeses] = useState(false);
   const [filtroCategoria, setFiltroCategoria] = useState('todas');
+  const [filtroForma, setFiltroForma] = useState<'todas' | FormaPagamento>('todas');
+  const [filtroSituacao, setFiltroSituacao] = useState<'todas' | SituacaoDespesa>(
+    'todas'
+  );
+  const [limiteExibicao, setLimiteExibicao] = useState(50);
 
   // Modais
   const [modalDespesa, setModalDespesa] = useState(false);
   const [despesaEditando, setDespesaEditando] = useState<Despesa | null>(null);
   const [modalReceita, setModalReceita] = useState(false);
-  const [modalAluno, setModalAluno] = useState(false);
+  const [receitaParaExcluir, setReceitaParaExcluir] = useState<Receita | null>(null);
 
   // Formulário Despesa
   const [despDesc, setDespDesc] = useState('');
   const [despValor, setDespValor] = useState('');
   const [despCategoria, setDespCategoria] = useState(CATEGORIA_MERCADO_ID);
-  const [despData, setDespData] = useState(`${competencia}-05`);
+  const [despData, setDespData] = useState(() => dataPadraoCompetencia(competencia));
   const [despForma, setDespForma] = useState<FormaPagamento>('pix');
   const [despCartao, setDespCartao] = useState('');
   const [despParcelas, setDespParcelas] = useState('1');
@@ -84,14 +100,11 @@ export function RegistrosScreen() {
   // Formulário Receita
   const [recDesc, setRecDesc] = useState('');
   const [recOrigem, setRecOrigem] = useState<OrigemReceita>('salario');
-  const [recAlunoId, setRecAlunoId] = useState('');
   const [recValor, setRecValor] = useState('');
-  const [recData, setRecData] = useState(`${competencia}-05`);
+  const [recData, setRecData] = useState(() => dataPadraoCompetencia(competencia));
   const [recSituacao, setRecSituacao] = useState<SituacaoReceita>('recebida');
 
-  // Formulário Aluno e Limite de Mercado
-  const [alunoNome, setAlunoNome] = useState('');
-  const [alunoValor, setAlunoValor] = useState('');
+  // Limite de Mercado
   const [limiteMercadoInput, setLimiteMercadoInput] = useState('');
 
   const categoriasAtivas = useMemo(
@@ -106,21 +119,53 @@ export function RegistrosScreen() {
   const despesasMes = useMemo(
     () =>
       dados.despesas
-        .filter((d) => d.competencia === competencia)
+        .filter((d) => (buscarTodosMeses ? true : d.competencia === competencia))
         .filter((d) =>
           filtroCategoria === 'todas' ? true : d.categoriaId === filtroCategoria
+        )
+        .filter((d) =>
+          filtroForma === 'todas' ? true : d.formaPagamento === filtroForma
+        )
+        .filter((d) =>
+          filtroSituacao === 'todas' ? true : d.situacao === filtroSituacao
         )
         .filter((d) => {
           if (!busca.trim()) return true;
           const q = busca.toLowerCase();
+          const nomeCat = mapaCategorias.get(d.categoriaId)?.nome.toLowerCase() ?? '';
           return (
             d.descricao.toLowerCase().includes(q) ||
+            nomeCat.includes(q) ||
             (d.estabelecimento?.toLowerCase().includes(q) ?? false)
           );
         })
         .sort((a, b) => b.data.localeCompare(a.data)),
-    [dados.despesas, competencia, filtroCategoria, busca]
+    [
+      dados.despesas,
+      competencia,
+      buscarTodosMeses,
+      filtroCategoria,
+      filtroForma,
+      filtroSituacao,
+      busca,
+      mapaCategorias,
+    ]
   );
+
+  const despesasVisiveis = useMemo(
+    () => despesasMes.slice(0, limiteExibicao),
+    [despesasMes, limiteExibicao]
+  );
+
+  const despesasAgrupadasPorDia = useMemo(() => {
+    const grupos = new Map<string, Despesa[]>();
+    for (const d of despesasVisiveis) {
+      const lista = grupos.get(d.data);
+      if (lista) lista.push(d);
+      else grupos.set(d.data, [d]);
+    }
+    return [...grupos.entries()];
+  }, [despesasVisiveis]);
 
   const receitasMes = useMemo(
     () =>
@@ -167,26 +212,102 @@ export function RegistrosScreen() {
     [despesasMercadoMes, limiteMercadoCentavos, competencia]
   );
 
-  // Simulação pré-confirmação de impacto no limite de mercado
+  // Prévia usa a data efetiva do lançamento e exclui a própria despesa durante edição.
   const impactoMercado = useMemo(() => {
-    if (despCategoria !== CATEGORIA_MERCADO_ID || limiteMercadoCentavos <= 0) return null;
+    if (despCategoria !== CATEGORIA_MERCADO_ID) return null;
+    const comp = despData.slice(0, 7);
+    const limite =
+      dados.orcamentos.find((o) => o.competencia === comp && o.escopo === 'mercado')
+        ?.limiteCentavos ?? 0;
+    if (limite <= 0) return null;
     try {
       const centavos = reaisParaCentavos(despValor || '0');
       if (centavos <= 0) return null;
-      return simularImpactoLimite(
-        analiseMercado.avaliacao.gastoCentavos,
-        centavos,
-        limiteMercadoCentavos
+      const referencia = referenciaCompetencia(comp);
+      const { realizadoCentavos, previstoCentavos } = separarMercadoMes(
+        dados.despesas.filter((d) => d.id !== despesaEditando?.id),
+        comp,
+        referencia
       );
+      const base =
+        despSituacao === 'realizada' && despData <= referencia
+          ? realizadoCentavos
+          : realizadoCentavos + previstoCentavos;
+      return simularImpactoLimite(base, centavos, limite);
     } catch {
       return null;
     }
   }, [
     despCategoria,
+    despData,
     despValor,
-    analiseMercado.avaliacao.gastoCentavos,
-    limiteMercadoCentavos,
+    despSituacao,
+    dados.orcamentos,
+    dados.despesas,
+    despesaEditando?.id,
   ]);
+
+  function resetarFormularioDespesa(categoriaPadrao?: string) {
+    setDespesaEditando(null);
+    setDespDesc('');
+    setDespValor('');
+    setDespCategoria(categoriaPadrao ?? categoriasAtivas[0]?.id ?? CATEGORIA_MERCADO_ID);
+    setDespData(dataPadraoCompetencia(competencia));
+    setDespForma('pix');
+    setDespCartao('');
+    setDespParcelas('1');
+    setDespEstab('');
+    setDespTipo('variavel');
+    setDespSituacao('realizada');
+  }
+
+  function abrirNovaDespesa(categoriaPadrao?: string) {
+    resetarFormularioDespesa(categoriaPadrao);
+    setModalDespesa(true);
+  }
+
+  function abrirEditarDespesa(desp: Despesa) {
+    setDespesaEditando(desp);
+    setDespDesc(desp.descricao);
+    setDespValor((desp.valorCentavos / 100).toFixed(2).replace('.', ','));
+    setDespCategoria(desp.categoriaId);
+    setDespData(desp.data);
+    setDespForma(desp.formaPagamento);
+    setDespCartao(desp.cartaoId ?? '');
+    setDespParcelas('1');
+    setDespEstab(desp.estabelecimento ?? '');
+    setDespTipo(desp.tipo);
+    setDespSituacao(desp.situacao);
+    setModalDespesa(true);
+  }
+
+  function fecharModalDespesa() {
+    setModalDespesa(false);
+    resetarFormularioDespesa();
+  }
+
+  function resetarFormularioReceita() {
+    setRecDesc('');
+    setRecOrigem('salario');
+    setRecValor('');
+    setRecData(dataPadraoCompetencia(competencia));
+    setRecSituacao('recebida');
+  }
+
+  function abrirNovaReceita() {
+    resetarFormularioReceita();
+    setModalReceita(true);
+  }
+
+  function fecharModalReceita() {
+    setModalReceita(false);
+    resetarFormularioReceita();
+  }
+
+  const despesaAlterada = Boolean(
+    despDesc.trim() || despValor.trim() || despEstab.trim()
+  );
+  const receitaAlterada = Boolean(recDesc.trim() || recValor.trim());
 
   async function salvarDespesa(e: React.FormEvent) {
     e.preventDefault();
@@ -198,19 +319,24 @@ export function RegistrosScreen() {
       }
 
       if (despesaEditando) {
-        await atualizarDespesa({
-          ...despesaEditando,
-          descricao: despDesc.trim(),
-          valorCentavos,
-          categoriaId: despCategoria,
-          data: despData,
-          formaPagamento: despForma,
-          estabelecimento: despEstab.trim() || undefined,
-          tipo: despTipo,
-          situacao: despSituacao,
-        });
+        await atualizarDespesa(
+          {
+            ...despesaEditando,
+            descricao: despDesc.trim(),
+            valorCentavos,
+            categoriaId: despCategoria,
+            data: despData,
+            formaPagamento: despForma,
+            cartaoId: despForma === 'credito' ? despCartao || undefined : undefined,
+            estabelecimento: despEstab.trim() || undefined,
+            tipo: despTipo,
+            situacao: despSituacao,
+          },
+          undefined,
+          Math.max(1, Number.parseInt(despParcelas, 10) || 1)
+        );
         setDespesaEditando(null);
-      } else if (despForma === 'credito' && despCartao) {
+      } else if (despForma === 'credito' && despSituacao === 'realizada' && despCartao) {
         const qtdParcelas = Math.max(1, Number.parseInt(despParcelas, 10) || 1);
         await registrarCompraCartao({
           cartaoId: despCartao,
@@ -228,18 +354,19 @@ export function RegistrosScreen() {
           categoriaId: despCategoria,
           data: despData,
           formaPagamento: despForma,
+          cartaoId: despForma === 'credito' ? despCartao || undefined : undefined,
           estabelecimento: despEstab || undefined,
           tipo: despTipo,
           situacao: despSituacao,
         });
       }
 
-      setModalDespesa(false);
-      setDespDesc('');
-      setDespValor('');
-      setDespEstab('');
-      setDespParcelas('1');
-      notificar('Despesa registrada com sucesso.', 'success');
+      const eraEdicao = Boolean(despesaEditando);
+      fecharModalDespesa();
+      notificar(
+        eraEdicao ? 'Despesa atualizada com sucesso.' : 'Despesa registrada com sucesso.',
+        'success'
+      );
     } catch (err: unknown) {
       notificar(err instanceof Error ? err.message : 'Erro ao salvar despesa.', 'error');
     }
@@ -257,31 +384,17 @@ export function RegistrosScreen() {
       await criarReceita({
         descricao: recDesc,
         origem: recOrigem,
-        alunoId: recOrigem === 'personal' && recAlunoId ? recAlunoId : undefined,
         valorCentavos,
         dataPrevista: recData,
         dataRecebimento: recSituacao === 'recebida' ? recData : undefined,
         situacao: recSituacao,
       });
 
-      setModalReceita(false);
-      setRecDesc('');
-      setRecValor('');
+      fecharModalReceita();
       notificar('Receita registrada com sucesso.', 'success');
     } catch (err: unknown) {
       notificar(err instanceof Error ? err.message : 'Erro ao salvar receita.', 'error');
     }
-  }
-
-  async function salvarAlunoForm(e: React.FormEvent) {
-    e.preventDefault();
-    if (!alunoNome.trim()) return;
-    const valor = alunoValor.trim() ? reaisParaCentavos(alunoValor) : undefined;
-    await salvarAluno(alunoNome, valor);
-    setAlunoNome('');
-    setAlunoValor('');
-    setModalAluno(false);
-    notificar('Aluno cadastrado para controle financeiro.', 'success');
   }
 
   async function salvarLimiteMercado(e: React.FormEvent) {
@@ -332,28 +445,16 @@ export function RegistrosScreen() {
         <div className="flex flex-wrap gap-2">
           {aba === 'receitas' ? (
             <>
-              <Button variant="secondary" onClick={() => setModalAluno(true)}>
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-                Alunos ({dados.alunos.length})
-              </Button>
-              <Button
-                onClick={() => {
-                  setRecData(`${competencia}-05`);
-                  setModalReceita(true);
-                }}
-              >
+              <Button onClick={abrirNovaReceita}>
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Nova receita
               </Button>
             </>
           ) : (
             <Button
-              onClick={() => {
-                setDespesaEditando(null);
-                setDespData(`${competencia}-05`);
-                if (aba === 'mercado') setDespCategoria(CATEGORIA_MERCADO_ID);
-                setModalDespesa(true);
-              }}
+              onClick={() =>
+                abrirNovaDespesa(aba === 'mercado' ? CATEGORIA_MERCADO_ID : undefined)
+              }
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Nova despesa
@@ -366,11 +467,11 @@ export function RegistrosScreen() {
       {/* ABA DESPESAS */}
       {aba === 'despesas' && (
         <div className="space-y-4">
-          <Card>
+          <Card className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="relative">
                 <Input
-                  label="Pesquisar descrição ou estabelecimento"
+                  label="Pesquisar descrição, categoria ou estabelecimento"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
                   placeholder="Ex.: supermercado, farmácia..."
@@ -389,6 +490,46 @@ export function RegistrosScreen() {
                 ))}
               </Select>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-medium text-ink-secondary">
+                <input
+                  type="checkbox"
+                  checked={buscarTodosMeses}
+                  onChange={(e) => setBuscarTodosMeses(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--accent)]"
+                />
+                Buscar em todos os meses
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  aria-label="Filtrar por forma de pagamento"
+                  value={filtroForma}
+                  onChange={(e) =>
+                    setFiltroForma(e.target.value as 'todas' | FormaPagamento)
+                  }
+                  className="min-h-[36px] rounded-control border border-line-subtle bg-surface-canvas px-2.5 text-xs text-ink-primary"
+                >
+                  <option value="todas">Todas as formas</option>
+                  {FORMAS_PAGAMENTO.map((fp) => (
+                    <option key={fp.id} value={fp.id}>
+                      {fp.rotulo}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filtrar por situação"
+                  value={filtroSituacao}
+                  onChange={(e) =>
+                    setFiltroSituacao(e.target.value as 'todas' | SituacaoDespesa)
+                  }
+                  className="min-h-[36px] rounded-control border border-line-subtle bg-surface-canvas px-2.5 text-xs text-ink-primary"
+                >
+                  <option value="todas">Todas as situações</option>
+                  <option value="realizada">Pagas</option>
+                  <option value="prevista">Previstas</option>
+                </select>
+              </div>
+            </div>
           </Card>
 
           {despesasMes.length === 0 ? (
@@ -397,119 +538,142 @@ export function RegistrosScreen() {
               titulo="Nenhuma despesa nesta competência"
               descricao="Registre suas compras e contas reais para acompanhar limites, mercado e cartões."
               acao={
-                <Button onClick={() => setModalDespesa(true)}>
+                <Button onClick={() => abrirNovaDespesa()}>
                   Registrar primeira despesa
                 </Button>
               }
             />
           ) : (
-            <Card className="divide-y divide-line-subtle p-0">
-              {despesasMes.map((desp) => {
-                const cat = mapaCategorias.get(desp.categoriaId);
+            <div className="space-y-3">
+              {despesasAgrupadasPorDia.map(([dia, itensDia]) => {
+                const subtotalDia = itensDia.reduce((acc, d) => acc + d.valorCentavos, 0);
                 return (
-                  <div
-                    key={desp.id}
-                    className="flex flex-wrap items-center justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-sm font-medium text-ink-primary">
-                          {desp.descricao}
-                        </p>
-                        <Badge tone="neutral">{cat?.nome ?? 'Outros'}</Badge>
-                        <Badge tone={desp.situacao === 'realizada' ? 'info' : 'warning'}>
-                          {desp.situacao === 'realizada' ? 'Realizada' : 'Prevista'}
-                        </Badge>
-                      </div>
-                      <p className="mt-1 text-xs text-ink-muted">
-                        {formatarDataBR(desp.data)} · {desp.formaPagamento.toUpperCase()}
-                        {desp.estabelecimento ? ` · ${desp.estabelecimento}` : ''}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap justify-end items-center gap-1">
-                      <span className="tabular-money text-sm font-semibold text-semantic-danger">
-                        -{formatarMoedaBRL(desp.valorCentavos)}
+                  <Card key={dia} className="overflow-hidden p-0">
+                    <div className="flex items-center justify-between border-b border-line-subtle bg-surface-canvas/70 px-4 py-2 text-xs">
+                      <span className="font-semibold text-ink-primary">
+                        {formatarDataBR(dia)}
                       </span>
-                      <button
-                        type="button"
-                        aria-label={`Editar ${desp.descricao}`}
-                        onClick={() => {
-                          setDespesaEditando(desp);
-                          setDespDesc(desp.descricao);
-                          setDespValor(
-                            (desp.valorCentavos / 100).toFixed(2).replace('.', ',')
-                          );
-                          setDespCategoria(desp.categoriaId);
-                          setDespData(desp.data);
-                          setDespForma(desp.formaPagamento);
-                          setDespEstab(desp.estabelecimento ?? '');
-                          setDespTipo(desp.tipo);
-                          setDespSituacao(desp.situacao);
-                          setModalDespesa(true);
-                        }}
-                        className="flex h-10 w-10 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-secondary"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Duplicar ${desp.descricao}`}
-                        onClick={async () => {
-                          try {
-                            await duplicarDespesa(desp.id);
-                            notificar('Despesa duplicada.', 'info');
-                          } catch (erro) {
-                            notificar(
-                              erro instanceof Error
-                                ? erro.message
-                                : 'Não foi possível duplicar.',
-                              'error'
-                            );
-                          }
-                        }}
-                        className="flex h-10 w-10 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-secondary"
-                      >
-                        <Copy className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Excluir ${desp.descricao}`}
-                        onClick={async () => {
-                          try {
-                            if (
-                              desp.compraCartaoId &&
-                              !window.confirm(
-                                'Excluir compra e todas as parcelas não pagas?'
-                              )
-                            )
-                              return;
-                            const removida = await excluirDespesa(desp.id);
-                            if (removida) {
-                              notificar('Despesa excluída.', 'info', {
-                                rotulo: 'Desfazer',
-                                onClick: () => void restaurarDespesaExcluida(removida),
-                              });
-                            } else if (desp.compraCartaoId)
-                              notificar('Compra excluída.', 'info');
-                          } catch (erro) {
-                            notificar(
-                              erro instanceof Error
-                                ? erro.message
-                                : 'Não foi possível excluir.',
-                              'error'
-                            );
-                          }
-                        }}
-                        className="flex h-10 w-10 items-center justify-center rounded-control text-semantic-danger hover:bg-semantic-danger/10"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                      <span className="tabular-money font-medium text-ink-secondary">
+                        -{formatarMoedaBRL(subtotalDia)}
+                      </span>
                     </div>
-                  </div>
+                    <div className="divide-y divide-line-subtle">
+                      {itensDia.map((desp) => {
+                        const cat = mapaCategorias.get(desp.categoriaId);
+                        return (
+                          <div
+                            key={desp.id}
+                            className="flex flex-wrap items-center justify-between gap-3 p-4"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="truncate text-sm font-medium text-ink-primary">
+                                  {desp.descricao}
+                                </p>
+                                <Badge tone="neutral">{cat?.nome ?? 'Outros'}</Badge>
+                                <Badge
+                                  tone={
+                                    desp.situacao === 'realizada' ? 'info' : 'warning'
+                                  }
+                                >
+                                  {desp.situacao === 'realizada'
+                                    ? 'Realizada'
+                                    : 'Prevista'}
+                                </Badge>
+                              </div>
+                              <p className="mt-1 text-xs text-ink-muted">
+                                {formatarDataBR(desp.data)} ·{' '}
+                                {desp.formaPagamento.toUpperCase()}
+                                {desp.estabelecimento ? ` · ${desp.estabelecimento}` : ''}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap justify-end items-center gap-1">
+                              <span className="tabular-money text-sm font-semibold text-semantic-danger">
+                                -{formatarMoedaBRL(desp.valorCentavos)}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`Editar ${desp.descricao}`}
+                                onClick={() => abrirEditarDespesa(desp)}
+                                className="flex h-10 w-10 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-secondary"
+                              >
+                                <Pencil className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Duplicar ${desp.descricao}`}
+                                onClick={async () => {
+                                  try {
+                                    await duplicarDespesa(desp.id);
+                                    notificar('Despesa duplicada.', 'info');
+                                  } catch (erro) {
+                                    notificar(
+                                      erro instanceof Error
+                                        ? erro.message
+                                        : 'Não foi possível duplicar.',
+                                      'error'
+                                    );
+                                  }
+                                }}
+                                className="flex h-10 w-10 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-secondary"
+                              >
+                                <Copy className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Excluir ${desp.descricao}`}
+                                onClick={async () => {
+                                  try {
+                                    if (
+                                      desp.compraCartaoId &&
+                                      !window.confirm(
+                                        'Excluir compra e todas as parcelas não pagas?'
+                                      )
+                                    )
+                                      return;
+                                    const removida = await excluirDespesa(desp.id);
+                                    if (removida) {
+                                      notificar('Despesa excluída.', 'info', {
+                                        rotulo: 'Desfazer',
+                                        onClick: () =>
+                                          void restaurarDespesaExcluida(removida),
+                                      });
+                                    } else if (desp.compraCartaoId)
+                                      notificar('Compra excluída.', 'info');
+                                  } catch (erro) {
+                                    notificar(
+                                      erro instanceof Error
+                                        ? erro.message
+                                        : 'Não foi possível excluir.',
+                                      'error'
+                                    );
+                                  }
+                                }}
+                                className="flex h-10 w-10 items-center justify-center rounded-control text-semantic-danger hover:bg-semantic-danger/10"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
                 );
               })}
-            </Card>
+              {despesasMes.length > limiteExibicao && (
+                <div className="flex justify-center pt-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setLimiteExibicao((n) => n + 50)}
+                  >
+                    Carregar mais ({despesasMes.length - limiteExibicao} restantes)
+                  </Button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -519,14 +683,13 @@ export function RegistrosScreen() {
         <ReceitasTab
           receitasMes={receitasMes}
           resumoReceitas={resumoReceitas}
-          onNovaReceita={() => setModalReceita(true)}
+          onNovaReceita={abrirNovaReceita}
           onConfirmarRecebimento={async (rec) => {
             await confirmarRecebimentoReceita(rec.id, rec.dataPrevista);
             notificar('Recebimento confirmado e reserva calculada.', 'success');
           }}
           onExcluirReceita={async (rec) => {
-            await excluirReceita(rec.id);
-            notificar('Receita excluída.', 'info');
+            setReceitaParaExcluir(rec);
           }}
         />
       )}
@@ -545,23 +708,24 @@ export function RegistrosScreen() {
       <Modal
         aberto={modalDespesa}
         titulo={despesaEditando ? 'Editar despesa' : 'Registrar despesa'}
-        onFechar={() => setModalDespesa(false)}
+        onFechar={fecharModalDespesa}
+        temAlteracoesNaoSalvas={despesaAlterada}
       >
         <form onSubmit={salvarDespesa} className="space-y-3">
           <Input
             label="Descrição"
             required
+            data-autofocus
             value={despDesc}
             onChange={(e) => setDespDesc(e.target.value)}
             placeholder="Ex.: Supermercado da semana"
           />
           <div className="grid grid-cols-2 gap-3">
-            <Input
+            <CampoDinheiro
               label="Valor (R$)"
               required
               value={despValor}
-              onChange={(e) => setDespValor(e.target.value)}
-              placeholder="0,00"
+              onChange={setDespValor}
             />
             <Input
               label="Data"
@@ -601,6 +765,7 @@ export function RegistrosScreen() {
               <Select
                 label="Cartão"
                 value={despCartao}
+                disabled={Boolean(despesaEditando?.compraCartaoId)}
                 onChange={(e) => setDespCartao(e.target.value)}
               >
                 <option value="">Sem vínculo de cartão</option>
@@ -617,6 +782,9 @@ export function RegistrosScreen() {
                 type="number"
                 min={1}
                 value={despParcelas}
+                disabled={
+                  despSituacao === 'prevista' || Boolean(despesaEditando?.compraCartaoId)
+                }
                 onChange={(e) => setDespParcelas(e.target.value)}
               />
             </div>
@@ -665,10 +833,10 @@ export function RegistrosScreen() {
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setModalDespesa(false)}>
+            <Button variant="secondary" onClick={fecharModalDespesa}>
               Cancelar
             </Button>
-            <Button type="submit">Confirmar despesa</Button>
+            <Button type="submit">Salvar</Button>
           </div>
         </form>
       </Modal>
@@ -677,15 +845,17 @@ export function RegistrosScreen() {
       <Modal
         aberto={modalReceita}
         titulo="Cadastrar receita"
-        onFechar={() => setModalReceita(false)}
+        onFechar={fecharModalReceita}
+        temAlteracoesNaoSalvas={receitaAlterada}
       >
         <form onSubmit={salvarReceitaForm} className="space-y-3">
           <Input
             label="Descrição"
             required
+            data-autofocus
             value={recDesc}
             onChange={(e) => setRecDesc(e.target.value)}
-            placeholder="Ex.: Salário mensal ou Mensalidade aluno"
+            placeholder="Ex.: Salário mensal ou Aulas de personal"
           />
           <div className="grid grid-cols-2 gap-3">
             <Select
@@ -693,8 +863,12 @@ export function RegistrosScreen() {
               value={recOrigem}
               onChange={(e) => setRecOrigem(e.target.value as OrigemReceita)}
             >
-              <option value="salario">Salário principal (10%)</option>
-              <option value="personal">Personal trainer (30%)</option>
+              <option value="salario">
+                Salário principal ({configuracao?.percentualReservaSalario ?? 10}%)
+              </option>
+              <option value="personal">
+                Personal trainer ({configuracao?.percentualReservaPersonal ?? 30}%)
+              </option>
               <option value="outra">Outra receita eventual</option>
             </Select>
             <Select
@@ -707,28 +881,12 @@ export function RegistrosScreen() {
             </Select>
           </div>
 
-          {recOrigem === 'personal' && dados.alunos.length > 0 && (
-            <Select
-              label="Aluno (opcional)"
-              value={recAlunoId}
-              onChange={(e) => setRecAlunoId(e.target.value)}
-            >
-              <option value="">Selecionar aluno...</option>
-              {dados.alunos.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.nome}
-                </option>
-              ))}
-            </Select>
-          )}
-
           <div className="grid grid-cols-2 gap-3">
-            <Input
+            <CampoDinheiro
               label="Valor (R$)"
               required
               value={recValor}
-              onChange={(e) => setRecValor(e.target.value)}
-              placeholder="0,00"
+              onChange={setRecValor}
             />
             <Input
               label="Data"
@@ -740,7 +898,7 @@ export function RegistrosScreen() {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setModalReceita(false)}>
+            <Button variant="secondary" onClick={fecharModalReceita}>
               Cancelar
             </Button>
             <Button type="submit">Salvar receita</Button>
@@ -748,54 +906,30 @@ export function RegistrosScreen() {
         </form>
       </Modal>
 
-      {/* MODAL ALUNOS SIMPLIFICADO */}
-      <Modal
-        aberto={modalAluno}
-        titulo="Alunos (controle financeiro simplificado)"
-        onFechar={() => setModalAluno(false)}
-      >
-        <form onSubmit={salvarAlunoForm} className="space-y-3">
-          <Input
-            label="Nome do aluno"
-            required
-            value={alunoNome}
-            onChange={(e) => setAlunoNome(e.target.value)}
-            placeholder="Ex.: Carlos Silva"
-          />
-          <Input
-            label="Mensalidade padrão (R$, opcional)"
-            value={alunoValor}
-            onChange={(e) => setAlunoValor(e.target.value)}
-            placeholder="500,00"
-          />
-          <Button type="submit" className="w-full">
-            Adicionar aluno
-          </Button>
-        </form>
-
-        {dados.alunos.length > 0 && (
-          <ul className="mt-4 divide-y divide-line-subtle border-t border-line-subtle pt-2">
-            {dados.alunos.map((a) => (
-              <li key={a.id} className="flex items-center justify-between py-2 text-sm">
-                <span>
-                  {a.nome}
-                  {a.valorMensalPadraoCentavos
-                    ? ` · ${formatarMoedaBRL(a.valorMensalPadraoCentavos)}`
-                    : ''}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Remover ${a.nome}`}
-                  onClick={() => void excluirAluno(a.id)}
-                  className="text-xs text-semantic-danger hover:underline"
-                >
-                  Remover
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Modal>
+      <ConfirmacaoModal
+        aberto={Boolean(receitaParaExcluir)}
+        titulo="Excluir receita"
+        descricao={
+          receitaParaExcluir
+            ? `Deseja excluir "${receitaParaExcluir.descricao}" (${formatarMoedaBRL(receitaParaExcluir.valorCentavos)})? A reserva obrigatória vinculada será removida consistentemente.`
+            : ''
+        }
+        rotuloConfirmar="Excluir receita"
+        onCancelar={() => setReceitaParaExcluir(null)}
+        onConfirmar={async () => {
+          if (!receitaParaExcluir) return;
+          try {
+            await excluirReceita(receitaParaExcluir.id);
+            setReceitaParaExcluir(null);
+            notificar('Receita excluída e reservas atualizadas.', 'info');
+          } catch (err: unknown) {
+            notificar(
+              err instanceof Error ? err.message : 'Não foi possível excluir a receita.',
+              'error'
+            );
+          }
+        }}
+      />
     </div>
   );
 }

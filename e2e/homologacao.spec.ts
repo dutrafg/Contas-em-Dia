@@ -85,6 +85,7 @@ async function cdb(p: Page) {
   await p.getByRole('button', { name: 'Novo CDB', exact: true }).click();
   const d = p.getByRole('dialog');
   await d.getByLabel('Nome do CDB').fill('CDB teste');
+  await d.getByLabel('Data de início').fill('2027-01-05');
   await d.getByRole('button', { name: 'Salvar CDB' }).click();
   await expect(d).toHaveCount(0);
 }

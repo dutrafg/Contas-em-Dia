@@ -25,7 +25,9 @@ import {
   montarAgendaMensal,
   type VisaoFinanceira,
 } from '@/domain/finance/estatisticas';
+import { calcularFechamentoMensal } from '@/domain/finance/fechamentoMensal';
 import { formatarMoedaBRL } from '@/domain/finance/money';
+import { FechamentoMensalPanel } from '@/features/estatisticas/FechamentoMensalPanel';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 function formatarReaisEixo(centavos: number): string {
@@ -95,8 +97,27 @@ export default function EstatisticasScreen() {
     (s) => s.receitasCentavos > 0 || s.despesasCentavos > 0 || s.aportesCentavos > 0
   );
 
+  const fechamento = useMemo(
+    () =>
+      calcularFechamentoMensal({
+        competencia,
+        receitas: dados.receitas,
+        despesas: dados.despesas,
+        categorias: dados.categorias,
+        cartoes: dados.cartoes,
+        faturas: dados.faturas,
+        parcelasCartao: dados.parcelasCartao,
+        pagamentosFatura: dados.pagamentosFatura,
+        reservas: dados.reservas,
+        aportes: dados.aportes,
+        resgates: dados.resgates,
+      }),
+    [competencia, dados]
+  );
+
   return (
     <div className="space-y-5">
+      <FechamentoMensalPanel fechamento={fechamento} />
       <div className="inline-flex rounded-control border border-line-subtle bg-surface-primary p-1">
         <button
           type="button"
@@ -310,6 +331,37 @@ export default function EstatisticasScreen() {
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
+                <details className="mt-3 border-t border-line-subtle pt-2 text-xs text-ink-secondary">
+                  <summary className="cursor-pointer font-medium text-ink-primary">
+                    Ver tabela alternativa acessível dos últimos 6 meses
+                  </summary>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-line-subtle text-ink-muted">
+                          <th className="py-1.5 pr-3">Mês</th>
+                          <th className="py-1.5 pr-3 text-right">Receitas</th>
+                          <th className="py-1.5 pr-3 text-right">Despesas</th>
+                          <th className="py-1.5 pr-3 text-right">Mercado</th>
+                          <th className="py-1.5 pr-3 text-right">Cartões</th>
+                          <th className="py-1.5 text-right">Aportes</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line-subtle tabular-money">
+                        {stats.serie6Meses.map((s) => (
+                          <tr key={s.competencia}>
+                            <td className="py-1.5 pr-3 font-medium text-ink-primary">{s.rotulo}</td>
+                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.receitasCentavos)}</td>
+                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.despesasCentavos)}</td>
+                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.mercadoCentavos)}</td>
+                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.cartoesCentavos)}</td>
+                            <td className="py-1.5 text-right">{formatarMoedaBRL(s.aportesCentavos)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
               </Card>
             </div>
           )}

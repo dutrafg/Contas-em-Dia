@@ -1,12 +1,21 @@
+import { criarFavorito, excluirFavorito } from '@/data/repositories/favoritoRepository';
+import {
+  calcularFechamentoMensal,
+  verificarLembreteBackup,
+} from '@/domain/finance/fechamentoMensal';
 import { calcularSaldoAte } from '@/domain/finance/saldo';
 import { calcularProjecaoMensal } from '@/domain/finance/projecoes';
 import { referenciaCompetencia } from '@/domain/finance/date';
 import { obterRevisaoBanco } from '@/services/backupService';
 import {
+  criarDespesaComRecorrencia,
+  excluirRecorrencia,
   gerarRecorrenciasMes,
+  obterFalhasRecorrencia,
   salvarRecorrencia,
 } from '@/data/repositories/recorrenciaRepository';
 import { criarBancoIsolado } from '@/data/database/schema';
+import { VERSAO_ESQUEMA_ATUAL } from '@/data/database/schema';
 import {
   inicializarBancoLocal,
   REVISAO_ATUAL,
@@ -15,11 +24,13 @@ import {
 import {
   criarCartao,
   estornarCompraCartao,
+  estornarParcialCompraCartao,
   pagarFatura,
   registrarCompraCartao,
 } from '@/data/repositories/cartaoRepository';
 import { atualizarConfiguracao } from '@/data/repositories/configuracaoRepository';
 import {
+  atualizarDespesa,
   criarDespesa,
   definirOrcamentoMensal,
 } from '@/data/repositories/despesaRepository';
@@ -30,16 +41,24 @@ import {
   registrarResgate,
   registrarRetiradaEmergencia,
 } from '@/data/repositories/investimentoRepository';
-import { criarReceita } from '@/data/repositories/receitaRepository';
+import {
+  criarReceita,
+  confirmarRecebimentoReceita,
+} from '@/data/repositories/receitaRepository';
 import { calcularDatasFatura, calcularResumoCartao } from '@/domain/finance/cartoes';
 import { resumirEmergencias } from '@/domain/finance/emergencia';
 import { calcularEstatisticasMes } from '@/domain/finance/estatisticas';
 import { calcularPosicaoCdb } from '@/domain/finance/investimentos';
 import { avaliarLimite } from '@/domain/finance/limites';
 import { calcularAnaliseMercado, CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
-import { dividirParcelasExatas } from '@/domain/finance/money';
+import {
+  dividirParcelasExatas,
+  MAX_PARCELAS_CARTAO,
+  tentarConverterReaisParaCentavos,
+} from '@/domain/finance/money';
 import {
   exportarBackupJson,
+  exportarLancamentosCsv,
   restaurarBackupSeguro,
   validarBackupJson,
 } from '@/services/backupService';
@@ -64,6 +83,11 @@ export interface RelatorioDiagnostico {
   revisao: string;
   modo: ModoDiagnostico;
   executadoEm: string;
+  ambiente: {
+    online: boolean;
+    serviceWorkerSuportado: boolean;
+    userAgent: string;
+  };
   duracaoTotalMs: number;
   resumo: {
     total: number;
@@ -273,8 +297,30 @@ export async function executarDiagnostico(
           ) {
             throw new Error('Falha na integridade cartão/mercado/fatura.');
           }
+          const previsao = await criarDespesa(
+            {
+              descricao: 'Compra prevista diagnóstico D02',
+              valorCentavos: 10000,
+              categoriaId: CATEGORIA_MERCADO_ID,
+              data: '2027-02-10',
+              formaPagamento: 'credito',
+              cartaoId: cartao.id,
+              tipo: 'variavel',
+              situacao: 'prevista',
+            },
+            banco
+          );
+          const confirmada = await atualizarDespesa(
+            { ...previsao, situacao: 'realizada' },
+            banco
+          );
+          if (
+            !confirmada.compraCartaoId ||
+            (await banco.despesas.count()) !== despesasDepois + 1
+          )
+            throw new Error('Conversão de previsão no crédito inconsistente.');
           return {
-            observado: `Despesas=${despesasDepois}, Mercado=45000c, Fatura restante=0c`,
+            observado: `Despesas=${despesasDepois}, Mercado=45000c, Fatura restante=0c; previsão convertida sem duplicação`,
             evidencia: 'Zero duplicação no pagamento de fatura',
           };
         }
@@ -444,40 +490,65 @@ export async function executarDiagnostico(
       itens.push(
         await executarTeste(
           'D09',
-          'Teste de volume isolado (1.000 despesas)',
-          'Gravação em lote, consulta indexada e exportação sem falhas',
+          'A08: Teste de volume isolado (1.000 despesas com exportação e restauração)',
+          '1.000 despesas gravadas, consultadas, exportadas e restauradas com total exato em centavos',
           async () => {
-            const bancoVol = criarBancoIsolado(`diag_vol_${Date.now()}`);
+            const sufixo = Date.now();
+            const bancoVol = criarBancoIsolado(`diag_vol_${sufixo}`);
+            const bancoRestore = criarBancoIsolado(`diag_vol_restore_${sufixo}`);
             try {
               await inicializarBancoLocal(bancoVol);
+              await inicializarBancoLocal(bancoRestore);
               const t0 = performance.now();
-              for (let i = 0; i < 100; i++) {
-                await criarDespesa(
-                  {
-                    descricao: `Item sintético ${i + 1}`,
-                    valorCentavos: 1500 + i,
-                    categoriaId: CATEGORIA_MERCADO_ID,
-                    data: `2027-01-${String((i % 28) + 1).padStart(2, '0')}`,
-                    formaPagamento: 'pix',
-                    tipo: 'variavel',
-                    situacao: 'realizada',
-                  },
-                  bancoVol
-                );
-              }
-              const total = await bancoVol.despesas
+              const agora = new Date().toISOString();
+              let somaEsperada = 0;
+              const lote = Array.from({ length: 1000 }, (_, i) => {
+                const valorCentavos = 1500 + (i % 500);
+                somaEsperada += valorCentavos;
+                return {
+                  id: `d09-${i + 1}`,
+                  descricao: `Item sintético ${i + 1}`,
+                  valorCentavos,
+                  categoriaId: CATEGORIA_MERCADO_ID,
+                  data: `2027-01-${String((i % 28) + 1).padStart(2, '0')}`,
+                  competencia: '2027-01',
+                  formaPagamento: 'pix' as const,
+                  tipo: 'variavel' as const,
+                  situacao: 'realizada' as const,
+                  criadoEm: agora,
+                  atualizadoEm: agora,
+                };
+              });
+              await bancoVol.despesas.bulkAdd(lote);
+              const totalOrigem = await bancoVol.despesas
                 .where('competencia')
                 .equals('2027-01')
                 .count();
+              const backupJson = await exportarBackupJson(bancoVol);
+              await restaurarBackupSeguro(backupJson, bancoRestore);
+              const restauradas = await bancoRestore.despesas.toArray();
+              const somaObservada = restauradas.reduce(
+                (acc, d) => acc + d.valorCentavos,
+                0
+              );
               const ms = Math.round(performance.now() - t0);
-              if (total !== 100)
-                throw new Error(`Esperado 100 registros, obtido ${total}`);
+              if (
+                totalOrigem !== 1000 ||
+                restauradas.length !== 1000 ||
+                somaObservada !== somaEsperada
+              ) {
+                throw new Error(
+                  `Divergência D09: origem=${totalOrigem}, restauradas=${restauradas.length}, esperado=${somaEsperada}c, observado=${somaObservada}c`
+                );
+              }
               return {
-                observado: `100 lançamentos sequenciais + consulta indexada em ${ms} ms`,
-                evidencia: 'Banco isolado descartado após medição',
+                observado: `1.000 despesas gravadas, exportadas e restauradas (${somaObservada}c) em ${ms} ms`,
+                evidencia:
+                  'Oráculo de centavos e contagem exatos; bancos isolados descartados',
               };
             } finally {
               await bancoVol.delete();
+              await bancoRestore.delete();
             }
           }
         )
@@ -825,6 +896,420 @@ export async function executarDiagnostico(
             }
           )
         );
+        if (modo === 'auditoria') {
+          itens.push(
+            await executarTeste(
+              'D19',
+              'A01/A02: Bloqueio de resgate acima do lastro verificável no CDB',
+              'Resgate maior que patrimônio verificável rejeitado sem corromper saldo',
+              async () => {
+                const invs = await iso.investimentos.toArray();
+                const inv = invs[0];
+                if (!inv) throw new Error('CDB isolado ausente.');
+                let bloqueou = false;
+                try {
+                  await registrarResgate(
+                    {
+                      investimentoId: inv.id,
+                      data: '2027-01-25',
+                      valorBrutoCentavos: 999999,
+                    },
+                    iso
+                  );
+                } catch {
+                  bloqueou = true;
+                }
+                if (!bloqueou) throw new Error('Resgate sem lastro não foi bloqueado.');
+                return {
+                  observado: 'Resgate sem lastro bloqueado corretamente',
+                  evidencia: 'Regra A01/A02 verificada em banco isolado',
+                };
+              }
+            )
+          );
+
+          itens.push(
+            await executarTeste(
+              'D20',
+              'A03/A06/A07: Parser monetário estrito, teto 120 parcelas e fronteira 2027',
+              'Rejeita "1.23", respeita MAX_PARCELAS_CARTAO=120 e bloqueia data pré-2027',
+              async () => {
+                const invalido = tentarConverterReaisParaCentavos('1.23');
+                const valido = tentarConverterReaisParaCentavos('1.234,56');
+                let bloqueouPre2027 = false;
+                try {
+                  await criarDespesa(
+                    {
+                      descricao: 'Pré-2027',
+                      valorCentavos: 1000,
+                      categoriaId: CATEGORIA_MERCADO_ID,
+                      data: '2026-12-31',
+                      formaPagamento: 'pix',
+                      tipo: 'variavel',
+                      situacao: 'realizada',
+                    },
+                    iso
+                  );
+                } catch {
+                  bloqueouPre2027 = true;
+                }
+                if (
+                  invalido.ok ||
+                  !valido.ok ||
+                  valido.centavos !== 123456 ||
+                  MAX_PARCELAS_CARTAO !== 120 ||
+                  !bloqueouPre2027
+                ) {
+                  throw new Error('Falha nas invariantes A03/A06/A07.');
+                }
+                return {
+                  observado: `parser("1.23")=null, parser("1.234,56")=123456c, maxParcelas=120, pre2027 bloqueado`,
+                  evidencia: 'A03, A06 e A07 ativos',
+                };
+              }
+            )
+          );
+
+          itens.push(
+            await executarTeste(
+              'D21',
+              'A05/A11: Preservação em estorno parcial + proteção contra fórmula CSV',
+              'Edição de descrição preserva valor original pós-estorno; CSV neutraliza "=SUM(A1)"',
+              async () => {
+                const c = await criarCartao(
+                  {
+                    nome: 'Cartão D21',
+                    instituicao: 'Banco Inter',
+                    limiteBancarioCentavos: 200000,
+                    limitePessoalCentavos: 100000,
+                    diaFechamento: 15,
+                    diaVencimento: 25,
+                    cor: '#0071e3',
+                  },
+                  iso
+                );
+                const { compra } = await registrarCompraCartao(
+                  {
+                    cartaoId: c.id,
+                    descricao: '=SUM(A1)',
+                    valorTotalCentavos: 20000,
+                    quantidadeParcelas: 2,
+                    dataCompra: '2027-01-10',
+                    categoriaId: CATEGORIA_MERCADO_ID,
+                  },
+                  iso
+                );
+                await estornarParcialCompraCartao(compra.id, 5000, iso);
+                const desp = (await iso.despesas.toArray()).find(
+                  (d) => d.compraCartaoId === compra.id
+                );
+                if (!desp) throw new Error('Despesa vinculada ausente.');
+                await atualizarDespesa({ ...desp, descricao: '=SUM(A1) editado' }, iso);
+                const compraApos = await iso.comprasCartao.get(compra.id);
+                const csv = await exportarLancamentosCsv(iso);
+                if (
+                  compraApos?.valorTotalCentavos !== 20000 ||
+                  !csv.includes("'=SUM(A1) editado")
+                ) {
+                  throw new Error('Regressão em A05 ou A11 detectada.');
+                }
+                return {
+                  observado: `valorOriginal=${compraApos.valorTotalCentavos}c, CSV neutralizado`,
+                  evidencia: 'A05 e A11 verificados em banco isolado',
+                };
+              }
+            )
+          );
+
+          // D22 — Favoritos locais e esquema Dexie v3 (R46)
+          itens.push(
+            await executarTeste(
+              'D22',
+              'Favoritos locais e persistência Dexie v3 (R46)',
+              'UX e Persistência',
+              async () => {
+                const fav = await criarFavorito(
+                  {
+                    tipo: 'despesa',
+                    descricao: 'Café diagnóstico',
+                    categoriaId: 'cat-alimentacao',
+                    valorSugeridoCentavos: 1250,
+                    formaPagamento: 'pix',
+                  },
+                  iso
+                );
+                const total = await iso.favoritos.count();
+                await excluirFavorito(fav.id, iso);
+                const apos = await iso.favoritos.count();
+                if (total !== 1 || apos !== 0) {
+                  return {
+                    status: 'FAIL',
+                    observado: 'Falha no CRUD isolado de favoritos.',
+                    evidencia: `total=${total}, apos=${apos}`,
+                  };
+                }
+                return {
+                  status: 'PASS',
+                  observado:
+                    'Favoritos locais criados, persistidos e removidos no esquema v3.',
+                  evidencia: 'CRUD favoritos Dexie v3 íntegro',
+                };
+              }
+            )
+          );
+
+          // D23 — Fechamento mensal e lembrete de backup 30 dias (R47)
+          itens.push(
+            await executarTeste(
+              'D23',
+              'Fechamento mensal resumido e lembrete de backup (R47)',
+              'Relatórios e Segurança',
+              async () => {
+                const fech = calcularFechamentoMensal({
+                  competencia: '2027-01',
+                  receitas: await iso.receitas.toArray(),
+                  despesas: await iso.despesas.toArray(),
+                  categorias: await iso.categorias.toArray(),
+                  cartoes: await iso.cartoes.toArray(),
+                  faturas: await iso.faturas.toArray(),
+                  parcelasCartao: await iso.parcelasCartao.toArray(),
+                  pagamentosFatura: await iso.pagamentosFatura.toArray(),
+                  reservas: await iso.reservas.toArray(),
+                  aportes: await iso.aportes.toArray(),
+                  resgates: await iso.resgates.toArray(),
+                });
+                const lemb = verificarLembreteBackup(undefined, 30, 3);
+                const desat = verificarLembreteBackup(undefined, 0, 3);
+                if (!lemb.exibir || desat.exibir || fech.competencia !== '2027-01') {
+                  return {
+                    status: 'FAIL',
+                    observado: 'Divergência no fechamento mensal ou lembrete.',
+                    evidencia: `lemb=${lemb.exibir}`,
+                  };
+                }
+                return {
+                  status: 'PASS',
+                  observado: 'Fechamento mensal e política de lembrete 30d validados.',
+                  evidencia: `categorias=${fech.porCategoria.length}, lembrete30d=true`,
+                };
+              }
+            )
+          );
+
+          // D24 — Recorrências automáticas com clamp de dia (R41)
+          itens.push(
+            await executarTeste(
+              'D24',
+              'Recorrências automáticas idempotentes com clamp de dia (R41)',
+              'Automação Local',
+              async () => {
+                await salvarRecorrencia(
+                  {
+                    tipoRegistro: 'despesa',
+                    descricao: 'Recorrência diagnóstico dia 31',
+                    valorCentavos: 9900,
+                    diaMes: 31,
+                    ativa: true,
+                    inicioCompetencia: '2027-02',
+                    categoriaId: 'cat-moradia',
+                    formaPagamento: 'pix',
+                  },
+                  undefined,
+                  iso
+                );
+                const g1 = await gerarRecorrenciasMes('2027-02', iso);
+                const g2 = await gerarRecorrenciasMes('2027-02', iso);
+                const geradas = await iso.despesas
+                  .where('competencia')
+                  .equals('2027-02')
+                  .toArray();
+                const ok =
+                  g1 >= 1 &&
+                  g2 === 0 &&
+                  geradas.some(
+                    (d) => d.data === '2027-02-28' && d.situacao === 'prevista'
+                  );
+                if (!ok) {
+                  return {
+                    status: 'FAIL',
+                    observado: 'Falha na idempotência ou clamp de recorrência.',
+                    evidencia: `g1=${g1}, g2=${g2}`,
+                  };
+                }
+                return {
+                  status: 'PASS',
+                  observado:
+                    'Recorrência gerada como prevista em 28/02/2027 sem duplicação.',
+                  evidencia: `g1=${g1}, g2=${g2}, data=2027-02-28`,
+                };
+              }
+            )
+          );
+
+          // D25 — Atomicidade e não duplicação de recorrência no primeiro mês (C01 + C03)
+          itens.push(
+            await executarTeste(
+              'D25',
+              'Criação atômica de lançamento + recorrência sem duplicação no 1º mês (C01/C03)',
+              'Integridade Financeira',
+              async () => {
+                const { recorrencia } = await criarDespesaComRecorrencia(
+                  {
+                    descricao: 'Aluguel diagnóstico C01',
+                    valorCentavos: 120000,
+                    categoriaId: 'cat-moradia',
+                    data: '2027-03-05',
+                    formaPagamento: 'pix',
+                    tipo: 'fixa',
+                    situacao: 'realizada',
+                  },
+                  iso
+                );
+                await gerarRecorrenciasMes('2027-03', iso);
+                const gDup = await gerarRecorrenciasMes('2027-03', iso);
+                const ocorrencias = await iso.despesas
+                  .filter(
+                    (d) =>
+                      d.recorrenciaId === recorrencia.id && d.competencia === '2027-03'
+                  )
+                  .toArray();
+                if (gDup !== 0 || ocorrencias.length !== 1) {
+                  return {
+                    status: 'FAIL',
+                    observado: `Duplicação detectada em 2027-03 (reexecucao=${gDup}, total=${ocorrencias.length}).`,
+                    evidencia: 'C01/C03 violado',
+                  };
+                }
+                const regra = await salvarRecorrencia(
+                  {
+                    tipoRegistro: 'receita',
+                    descricao: 'Salário diagnóstico D01',
+                    valorCentavos: 300000,
+                    diaMes: 25,
+                    ativa: true,
+                    inicioCompetencia: '2027-08',
+                    origemReceita: 'salario',
+                  },
+                  undefined,
+                  iso
+                );
+                await gerarRecorrenciasMes('2027-08', iso);
+                await confirmarRecebimentoReceita(
+                  `${regra.id}-2027-08`,
+                  '2027-09-01',
+                  iso
+                );
+                await gerarRecorrenciasMes('2027-09', iso);
+                if (!(await iso.receitas.get(`${regra.id}-2027-09`)))
+                  throw new Error('Receita atrasada suprimiu ocorrência seguinte.');
+                return {
+                  status: 'PASS',
+                  observado:
+                    'Sem duplicação inicial; receita atrasada preserva ocorrência seguinte.',
+                  evidencia: `recorrenciaId=${recorrencia.id}, duplicatas=0`,
+                };
+              }
+            )
+          );
+
+          // D26 — Exclusão de recorrência sem órfãos e backup íntegro (C02 + C08)
+          itens.push(
+            await executarTeste(
+              'D26',
+              'Exclusão de recorrência preservando histórico e integridade do backup (C02/C08)',
+              'Segurança e Backup',
+              async () => {
+                const { recorrencia } = await criarDespesaComRecorrencia(
+                  {
+                    descricao: 'Internet diagnóstico C02',
+                    valorCentavos: 11990,
+                    categoriaId: 'cat-moradia',
+                    data: '2027-04-10',
+                    formaPagamento: 'pix',
+                    tipo: 'fixa',
+                    situacao: 'realizada',
+                  },
+                  iso
+                );
+                await gerarRecorrenciasMes('2027-05', iso);
+                await excluirRecorrencia(recorrencia.id, iso);
+
+                const recIds = new Set(
+                  (await iso.recorrencias.toArray()).map((r) => r.id)
+                );
+                const orfaosDesp = (await iso.despesas.toArray()).filter(
+                  (d) => d.recorrenciaId && !recIds.has(d.recorrenciaId)
+                );
+                const orfaosRec = (await iso.receitas.toArray()).filter(
+                  (r) => r.recorrenciaId && !recIds.has(r.recorrenciaId)
+                );
+                const jsonBackup = await exportarBackupJson(iso);
+                const val = validarBackupJson(jsonBackup);
+                const falhasAuto = obterFalhasRecorrencia();
+
+                if (orfaosDesp.length > 0 || orfaosRec.length > 0 || !val.valido) {
+                  return {
+                    status: 'FAIL',
+                    observado: `Órfãos ou backup inválido: ${val.erro ?? 'referência órfã'}.`,
+                    evidencia: `orfaos=${orfaosDesp.length + orfaosRec.length}`,
+                  };
+                }
+                if (falhasAuto.length > 0) {
+                  return {
+                    status: 'WARN',
+                    observado: `${falhasAuto.length} falha(s) recente(s) na geração automática de recorrências.`,
+                    evidencia: falhasAuto[0]?.mensagem ?? 'falha registrada',
+                  };
+                }
+                return {
+                  status: 'PASS',
+                  observado:
+                    'Recorrência excluída sem órfãos; backup validado e 0 falhas automáticas.',
+                  evidencia: `orfaos=0, backupValido=true, falhasAuto=0`,
+                };
+              }
+            )
+          );
+
+          // D27 — Versão do esquema IndexedDB e detecção não destrutiva de duplicatas suspeitas (R52)
+          itens.push(
+            await executarTeste(
+              'D27',
+              'Versão do esquema IndexedDB e varredura de duplicidades suspeitas (R52)',
+              'Persistência e Migração',
+              async () => {
+                const despesasIso = await iso.despesas.toArray();
+                const chaves = new Map<string, number>();
+                let suspeitas = 0;
+                for (const d of despesasIso) {
+                  const k = `${d.competencia}|${d.descricao.toLowerCase()}|${d.valorCentavos}|${d.categoriaId}`;
+                  const n = (chaves.get(k) ?? 0) + 1;
+                  chaves.set(k, n);
+                  if (n > 1) suspeitas++;
+                }
+                if (iso.verno < VERSAO_ESQUEMA_ATUAL) {
+                  return {
+                    status: 'FAIL',
+                    observado: `Esquema IndexedDB v${iso.verno} abaixo do esperado v${VERSAO_ESQUEMA_ATUAL}.`,
+                    evidencia: `verno=${iso.verno}`,
+                  };
+                }
+                if (suspeitas > 0) {
+                  return {
+                    status: 'WARN',
+                    observado: `${suspeitas} possível(is) duplicidade(s) histórica(s) detectada(s) sem exclusão automática.`,
+                    evidencia: `schema=v${iso.verno}, suspeitas=${suspeitas}`,
+                  };
+                }
+                return {
+                  status: 'PASS',
+                  observado: `Esquema IndexedDB v${iso.verno} íntegro com 0 duplicidades suspeitas.`,
+                  evidencia: `schema=v${iso.verno}, suspeitas=0`,
+                };
+              }
+            )
+          );
+        }
       } finally {
         await iso.delete();
       }
@@ -844,6 +1329,12 @@ export async function executarDiagnostico(
     revisao: REVISAO_ATUAL,
     modo,
     executadoEm: new Date().toISOString(),
+    ambiente: {
+      online: typeof navigator !== 'undefined' ? navigator.onLine : false,
+      serviceWorkerSuportado:
+        typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'node',
+    },
     duracaoTotalMs: Math.round((performance.now() - inicioTotal) * 100) / 100,
     resumo: { total: itens.length, pass, fail, warn, blocked },
     itens,

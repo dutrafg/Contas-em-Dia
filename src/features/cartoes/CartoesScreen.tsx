@@ -18,14 +18,17 @@ import {
   registrarCompraCartao,
 } from '@/data/repositories/cartaoRepository';
 import {
+  avaliarCicloESituacaoFatura,
+  calcularDatasFatura,
   calcularCompromissosFuturosCartoes,
   calcularResumoCartao,
   gerarPlanoParcelas,
+  valorLiquidoParcela,
 } from '@/domain/finance/cartoes';
-import { formatarCompetenciaBR, formatarDataBR } from '@/domain/finance/date';
+import { dataPadraoCompetencia, formatarCompetenciaBR, formatarDataBR, referenciaCompetencia } from '@/domain/finance/date';
 import { avaliarLimite } from '@/domain/finance/limites';
 import { CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
-import { formatarMoedaBRL, reaisParaCentavos } from '@/domain/finance/money';
+import { formatarMoedaBRL, MAX_PARCELAS_CARTAO, reaisParaCentavos } from '@/domain/finance/money';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 export function CartoesScreen() {
@@ -55,7 +58,7 @@ export function CartoesScreen() {
   const [desc, setDesc] = useState('');
   const [valor, setValor] = useState('');
   const [parcelasQtd, setParcelasQtd] = useState('1');
-  const [dataCompra, setDataCompra] = useState(`${competencia}-10`);
+  const [dataCompra, setDataCompra] = useState(() => dataPadraoCompetencia(competencia));
   const [categoriaId, setCategoriaId] = useState(CATEGORIA_MERCADO_ID);
   const [estabelecimento, setEstabelecimento] = useState('');
 
@@ -83,14 +86,51 @@ export function CartoesScreen() {
     }
   }, [cartoesAtivos, cartaoId, valor, parcelasQtd, dataCompra]);
 
+  function abrirNovoCartao() {
+    setNome('');
+    setInstituicao('Banco Inter');
+    setLimBancario('');
+    setLimPessoal('');
+    setFechamento('15');
+    setVencimento('25');
+    setCor('#ea580c');
+    setModalCartao(true);
+  }
+
+  function fecharModalCartao() {
+    setModalCartao(false);
+    setNome('');
+    setLimBancario('');
+    setLimPessoal('');
+  }
+
+  function abrirNovaCompra() {
+    setCartaoId(cartoesAtivos[0]?.id ?? '');
+    setDesc('');
+    setValor('');
+    setParcelasQtd('1');
+    setDataCompra(dataPadraoCompetencia(competencia));
+    setCategoriaId(CATEGORIA_MERCADO_ID);
+    setEstabelecimento('');
+    setModalCompra(true);
+  }
+
+  function fecharModalCompra() {
+    setModalCompra(false);
+    setDesc('');
+    setValor('');
+    setParcelasQtd('1');
+    setEstabelecimento('');
+  }
+
   async function salvarCartao(e: React.FormEvent) {
     e.preventDefault();
     try {
       await criarCartao({
         nome,
         instituicao,
-        limiteBancarioCentavos: reaisParaCentavos(limBancario),
-        limitePessoalCentavos: reaisParaCentavos(limPessoal),
+        limiteBancarioCentavos: limBancario.trim() ? reaisParaCentavos(limBancario) : 0,
+        limitePessoalCentavos: limPessoal.trim() ? reaisParaCentavos(limPessoal) : 0,
         diaFechamento: Number(fechamento),
         diaVencimento: Number(vencimento),
         cor,
@@ -216,17 +256,13 @@ export function CartoesScreen() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => setModalCartao(true)}>
+          <Button variant="secondary" onClick={abrirNovoCartao}>
             <CreditCard className="h-4 w-4" aria-hidden="true" />
             Novo cartão
           </Button>
           {cartoesAtivos.length > 0 && (
             <Button
-              onClick={() => {
-                setCartaoId(cartoesAtivos[0]?.id ?? '');
-                setDataCompra(`${competencia}-10`);
-                setModalCompra(true);
-              }}
+              onClick={abrirNovaCompra}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
               Nova compra
@@ -240,7 +276,7 @@ export function CartoesScreen() {
           icone={<CreditCard className="h-6 w-6" aria-hidden="true" />}
           titulo="Nenhum cartão cadastrado"
           descricao="Cadastre seus cartões separando o limite bancário do seu limite pessoal de gastos."
-          acao={<Button onClick={() => setModalCartao(true)}>Cadastrar cartão</Button>}
+          acao={<Button onClick={abrirNovoCartao}>Cadastrar cartão</Button>}
         />
       ) : (
         <>
@@ -260,6 +296,14 @@ export function CartoesScreen() {
               const faturaAtual = dados.faturas.find(
                 (f) => f.cartaoId === cartao.id && f.competencia === competencia
               );
+              const avaliacaoFatura = faturaAtual
+                ? avaliarCicloESituacaoFatura(
+                    faturaAtual,
+                    resumo.faturaAtualCentavos,
+                    resumo.valorPagoFaturaAtualCentavos,
+                    referenciaCompetencia(competencia)
+                  )
+                : null;
 
               return (
                 <Card key={cartao.id} className="space-y-3">
@@ -312,6 +356,49 @@ export function CartoesScreen() {
                       </p>
                     </div>
                   </div>
+                  {avaliacaoFatura && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-canvas px-2.5 py-2 text-xs">
+                      <span className="text-ink-secondary">
+                        Ciclo: <strong>{avaliacaoFatura.ciclo === 'fechada' ? 'Fechada' : 'Aberta'}</strong>
+                        {' · '}Pago:{' '}
+                        <strong className="tabular-money">
+                          {formatarMoedaBRL(resumo.valorPagoFaturaAtualCentavos)}
+                        </strong>
+                        {resumo.creditoExcedenteFaturaAtualCentavos > 0 && (
+                          <>
+                            {' · '}Crédito:{' '}
+                            <strong className="tabular-money text-semantic-positive">
+                              {formatarMoedaBRL(resumo.creditoExcedenteFaturaAtualCentavos)}
+                            </strong>
+                          </>
+                        )}
+                      </span>
+                      <Badge
+                        tone={
+                          avaliacaoFatura.emAtraso
+                            ? 'danger'
+                            : avaliacaoFatura.situacaoPagamento === 'paga' ||
+                                avaliacaoFatura.situacaoPagamento === 'credito'
+                              ? 'positive'
+                              : avaliacaoFatura.situacaoPagamento === 'parcial'
+                                ? 'warning'
+                                : 'neutral'
+                        }
+                      >
+                        {avaliacaoFatura.emAtraso
+                          ? 'Vencida'
+                          : avaliacaoFatura.situacaoPagamento === 'paga'
+                            ? 'Paga'
+                            : avaliacaoFatura.situacaoPagamento === 'credito'
+                              ? 'Crédito excedente'
+                              : avaliacaoFatura.situacaoPagamento === 'parcial'
+                                ? 'Parcial'
+                                : avaliacaoFatura.ciclo === 'fechada'
+                                  ? 'Fechada (a pagar)'
+                                  : 'Em aberto'}
+                      </Badge>
+                    </div>
+                  )}
 
                   {faturaAtual && resumo.saldoRestanteFaturaAtualCentavos > 0 && (
                     <div className="flex justify-end">
@@ -397,7 +484,7 @@ export function CartoesScreen() {
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="tabular-money font-semibold text-ink-primary">
-                            {formatarMoedaBRL(p.valorCentavos)}
+                            {formatarMoedaBRL(valorLiquidoParcela(p))}
                           </span>
                           {compra && (
                             <button
@@ -490,7 +577,7 @@ export function CartoesScreen() {
       <Modal
         aberto={modalCartao}
         titulo="Cadastrar cartão de crédito"
-        onFechar={() => setModalCartao(false)}
+        onFechar={fecharModalCartao}
       >
         <form onSubmit={salvarCartao} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
@@ -510,15 +597,13 @@ export function CartoesScreen() {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Limite bancário (R$)"
-              required
+              label="Limite bancário (R$, opcional)"
               value={limBancario}
               onChange={(e) => setLimBancario(e.target.value)}
               placeholder="5000,00"
             />
             <Input
-              label="Limite pessoal (R$)"
-              required
+              label="Limite pessoal (R$, opcional)"
               value={limPessoal}
               onChange={(e) => setLimPessoal(e.target.value)}
               placeholder="1500,00"
@@ -548,8 +633,27 @@ export function CartoesScreen() {
               onChange={(e) => setCor(e.target.value)}
             />
           </div>
+          {(() => {
+            const df = Math.min(31, Math.max(1, Number(fechamento) || 15));
+            const dv = Math.min(31, Math.max(1, Number(vencimento) || 25));
+            const exemplo = calcularDatasFatura(competencia, df, dv);
+            return (
+              <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 text-xs text-ink-secondary">
+                <p className="font-medium text-ink-primary">
+                  Como funciona o ciclo deste cartão
+                </p>
+                <p className="mt-1">
+                  Compras até o dia <strong>{df}</strong> entram na fatura de{' '}
+                  <strong>{formatarCompetenciaBR(competencia)}</strong> (fechamento em{' '}
+                  {formatarDataBR(exemplo.dataFechamento)}, vencimento em{' '}
+                  <strong>{formatarDataBR(exemplo.dataVencimento)}</strong>). Compras após
+                  o dia {df} vão para a fatura seguinte.
+                </p>
+              </div>
+            );
+          })()}
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setModalCartao(false)}>
+            <Button variant="secondary" onClick={fecharModalCartao}>
               Cancelar
             </Button>
             <Button type="submit">Salvar cartão</Button>
@@ -561,7 +665,7 @@ export function CartoesScreen() {
       <Modal
         aberto={modalCompra}
         titulo="Registrar compra no cartão"
-        onFechar={() => setModalCompra(false)}
+        onFechar={fecharModalCompra}
       >
         <form onSubmit={salvarCompra} className="space-y-3">
           <Select
@@ -594,6 +698,7 @@ export function CartoesScreen() {
               label="Parcelas"
               type="number"
               min={1}
+              max={MAX_PARCELAS_CARTAO}
               value={parcelasQtd}
               onChange={(e) => setParcelasQtd(e.target.value)}
             />
@@ -650,7 +755,7 @@ export function CartoesScreen() {
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setModalCompra(false)}>
+            <Button variant="secondary" onClick={fecharModalCompra}>
               Cancelar
             </Button>
             <Button type="submit">Confirmar compra</Button>

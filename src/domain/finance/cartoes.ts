@@ -66,7 +66,7 @@ interface PlanoParcela {
 }
 
 /**
- * Gera o plano exato de parcelas para qualquer quantidade >= 1 (sem teto artificial de 12 meses).
+ * Gera o plano exato de parcelas para 1..MAX_PARCELAS_CARTAO (120).
  */
 export function gerarPlanoParcelas(
   valorTotalCentavos: Centavos,
@@ -94,17 +94,115 @@ export function valorLiquidoParcela(parcela: ParcelaCartao): Centavos {
   return Math.max(0, parcela.valorCentavos - (parcela.valorEstornadoCentavos ?? 0));
 }
 
+interface AvaliacaoFatura {
+  /** Ciclo de fechamento da fatura (A04): separada da situação de pagamento. */
+  ciclo: 'aberta' | 'fechada';
+  /** Situação de pagamento explícita na data de referência (A04/B09). */
+  situacaoPagamento: 'quitada_zerada' | 'em_aberto' | 'parcial' | 'paga' | 'vencida' | 'credito';
+  /** Indica fatura vencida e ainda com saldo devido > 0. */
+  emAtraso: boolean;
+  /** Situação compatível com o campo persistido `Fatura['situacao']`. */
+  situacaoPersistida: Fatura['situacao'];
+  saldoRestanteCentavos: Centavos;
+  creditoExcedenteCentavos: Centavos;
+}
+
 /**
- * B07, B08, B09: Recalcula estado, saldo devedor e crédito excedente de uma fatura de forma centralizada.
+ * A04 & B09: Separa ciclo de fechamento (aberta/fechada) de situação de pagamento
+ * (em aberto, parcial, paga, vencida, crédito excedente), evitando que faturas fechadas
+ * ou vencidas sem pagamento permaneçam rotuladas como "abertas".
+ */
+export function avaliarCicloESituacaoFatura(
+  fatura: Pick<Fatura, 'dataFechamento' | 'dataVencimento'>,
+  totalParcelasAtivasCentavos: Centavos,
+  totalPagoCentavos: Centavos,
+  dataReferencia: DataISO
+): AvaliacaoFatura {
+  const ciclo: AvaliacaoFatura['ciclo'] =
+    dataReferencia > fatura.dataFechamento ? 'fechada' : 'aberta';
+
+  if (totalParcelasAtivasCentavos <= 0) {
+    const temCredito = totalPagoCentavos > 0;
+    return {
+      ciclo,
+      situacaoPagamento: temCredito ? 'credito' : 'quitada_zerada',
+      emAtraso: false,
+      situacaoPersistida: temCredito ? 'paga' : ciclo,
+      saldoRestanteCentavos: 0,
+      creditoExcedenteCentavos: totalPagoCentavos,
+    };
+  }
+
+  if (totalPagoCentavos >= totalParcelasAtivasCentavos) {
+    const credito = totalPagoCentavos - totalParcelasAtivasCentavos;
+    return {
+      ciclo,
+      situacaoPagamento: credito > 0 ? 'credito' : 'paga',
+      emAtraso: false,
+      situacaoPersistida: 'paga',
+      saldoRestanteCentavos: 0,
+      creditoExcedenteCentavos: credito,
+    };
+  }
+
+  const saldoRestanteCentavos = totalParcelasAtivasCentavos - totalPagoCentavos;
+  const emAtraso = dataReferencia > fatura.dataVencimento;
+
+  if (totalPagoCentavos > 0) {
+    return {
+      ciclo,
+      situacaoPagamento: emAtraso ? 'vencida' : 'parcial',
+      emAtraso,
+      situacaoPersistida: 'parcial',
+      saldoRestanteCentavos,
+      creditoExcedenteCentavos: 0,
+    };
+  }
+
+  return {
+    ciclo,
+    situacaoPagamento: emAtraso ? 'vencida' : 'em_aberto',
+    emAtraso,
+    situacaoPersistida: ciclo,
+    saldoRestanteCentavos,
+    creditoExcedenteCentavos: 0,
+  };
+}
+
+/**
+ * B07, B08, B09, A04: Recalcula estado persistido, saldo devedor e crédito excedente de uma fatura.
+ * Quando `dataFechamento` e `dataReferencia` são fornecidos, faturas fechadas sem pagamento assumem `'fechada'`.
  */
 export function recalcularEstadoFatura(
   totalParcelasAtivasCentavos: Centavos,
-  totalPagoCentavos: Centavos
+  totalPagoCentavos: Centavos,
+  contexto?: {
+    dataFechamento?: DataISO;
+    dataVencimento?: DataISO;
+    dataReferencia?: DataISO;
+  }
 ): {
   situacao: Fatura['situacao'];
   saldoRestanteCentavos: Centavos;
   creditoExcedenteCentavos: Centavos;
 } {
+  if (contexto?.dataFechamento && contexto.dataReferencia) {
+    const avaliacao = avaliarCicloESituacaoFatura(
+      {
+        dataFechamento: contexto.dataFechamento,
+        dataVencimento: contexto.dataVencimento ?? contexto.dataFechamento,
+      },
+      totalParcelasAtivasCentavos,
+      totalPagoCentavos,
+      contexto.dataReferencia
+    );
+    return {
+      situacao: avaliacao.situacaoPersistida,
+      saldoRestanteCentavos: avaliacao.saldoRestanteCentavos,
+      creditoExcedenteCentavos: avaliacao.creditoExcedenteCentavos,
+    };
+  }
+
   if (totalParcelasAtivasCentavos <= 0) {
     return {
       situacao: totalPagoCentavos > 0 ? 'paga' : 'aberta',
@@ -142,6 +240,7 @@ interface ResumoCartao {
   valorPagoFaturaAtualCentavos: Centavos;
   saldoRestanteFaturaAtualCentavos: Centavos;
   creditoExcedenteFaturaAtualCentavos: Centavos;
+  creditoTotalCartaoCentavos: Centavos;
   comprometidoTotalAbertoCentavos: Centavos;
   limiteBancarioDisponivelCentavos: Centavos;
   limitePessoalDisponivelCentavos: Centavos;
@@ -180,17 +279,33 @@ export function calcularResumoCartao(
     .filter((p) => p.competencia > competenciaAtual)
     .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
 
-  const totalParcelasCartao = parcelasAtivas.reduce(
-    (acc, p) => acc + valorLiquidoParcela(p),
-    0
-  );
-  const totalPagamentosCartao = pagamentos
-    .filter((pg) => pg.cartaoId === cartao.id)
-    .reduce((acc, pg) => acc + pg.valorCentavos, 0);
+  // Calcula saldo devedor e crédito excedente por fatura para não descontar crédito duas vezes
+  let saldoDevedorTotalFaturas = 0;
+  let creditoTotalCartaoCentavos = 0;
+  const faturasIds = new Set(faturasCartao.map((f) => f.id));
+
+  for (const fat of faturasCartao) {
+    const totalFat = parcelasAtivas
+      .filter((p) => p.faturaId === fat.id)
+      .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
+    const pagoFat = pagamentos
+      .filter((pg) => pg.faturaId === fat.id)
+      .reduce((acc, pg) => acc + pg.valorCentavos, 0);
+    if (pagoFat > totalFat) {
+      creditoTotalCartaoCentavos += pagoFat - totalFat;
+    } else {
+      saldoDevedorTotalFaturas += totalFat - pagoFat;
+    }
+  }
+
+  // Inclui parcelas sem fatura correspondente caso existam em cenários isolados
+  const parcelasSemFatura = parcelasAtivas
+    .filter((p) => !faturasIds.has(p.faturaId))
+    .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
 
   const comprometidoTotalAbertoCentavos = Math.max(
     0,
-    totalParcelasCartao - totalPagamentosCartao
+    saldoDevedorTotalFaturas + parcelasSemFatura - creditoTotalCartaoCentavos
   );
 
   return {
@@ -199,6 +314,7 @@ export function calcularResumoCartao(
     valorPagoFaturaAtualCentavos,
     saldoRestanteFaturaAtualCentavos: estadoAtual.saldoRestanteCentavos,
     creditoExcedenteFaturaAtualCentavos: estadoAtual.creditoExcedenteCentavos,
+    creditoTotalCartaoCentavos,
     comprometidoTotalAbertoCentavos,
     limiteBancarioDisponivelCentavos:
       cartao.limiteBancarioCentavos - comprometidoTotalAbertoCentavos,

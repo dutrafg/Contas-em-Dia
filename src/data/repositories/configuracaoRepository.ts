@@ -1,6 +1,7 @@
 import { alteracaoAtomica } from '@/data/database/alteracaoAtomica';
 import { db, type ContasDatabase } from '@/data/database/schema';
 import { inicializarBancoLocal } from '@/data/database/seed';
+import { validarDataCivil } from '@/domain/finance/date';
 import type { ConfiguracaoSistema, DataISO, TemaPreferido } from '@/domain/types/finance';
 import { configuracaoSistemaSchema } from '@/domain/validation/schemas';
 import { notificarAlteracaoDados } from '@/services/crossTabSync';
@@ -23,6 +24,8 @@ export async function atualizarConfiguracao(
       | 'taxaCdiAnualManual'
       | 'dataTaxaCdiManual'
       | 'alertasAtivos'
+    | 'lembreteBackupDias'
+    | 'ultimoBackupSolicitadoEm'
       | 'serieHistoricaCdi'
     >
   >,
@@ -55,15 +58,52 @@ export async function atualizarTema(
 }
 
 /**
- * Tenta atualizar a taxa CDI anual por fonte pública oficial do Banco Central (SGS série 4389).
- * Em caso de falha ou modo offline, preserva integralmente os dados anteriores.
+ * Busca JSON público do Banco Central com timeout e no máximo 1 retentativa em erro transitório (429/503).
+ */
+async function buscarJsonBcb(
+  url: string,
+  timeoutMs = 10000,
+  maxTentativas = 2
+): Promise<unknown> {
+  let ultimoErro: Error | null = null;
+  for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
+    try {
+      const resp = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (resp.status === 429) {
+        ultimoErro = new Error('Limite de requisições do Banco Central atingido (HTTP 429).');
+        if (tentativa < maxTentativas) continue;
+        throw ultimoErro;
+      }
+      if (!resp.ok) {
+        ultimoErro = new Error(`Serviço público do Banco Central indisponível (HTTP ${resp.status}).`);
+        if (resp.status >= 500 && tentativa < maxTentativas) continue;
+        throw ultimoErro;
+      }
+      return await resp.json();
+    } catch (erro) {
+      ultimoErro =
+        erro instanceof Error
+          ? erro
+          : new Error('Falha de rede ao consultar o Banco Central.');
+      if (tentativa < maxTentativas && ultimoErro.name !== 'TimeoutError') continue;
+      throw ultimoErro;
+    }
+  }
+  throw ultimoErro ?? new Error('Falha ao consultar o Banco Central.');
+}
+
+/**
+ * R29 (B13/B22): Atualiza a taxa CDI anual (SGS 4389) e diária (SGS 12) com validação estrita
+ * de esquema, datas civis, limites, duplicidade e merge incremental com sobreposição de 7 dias.
+ * Em caso de falha, timeout, 429 ou modo offline, preserva integralmente os dados anteriores.
  */
 export async function tentarAtualizarCdiPublico(
-  database: ContasDatabase = db
-): Promise<{ taxa: number; data: DataISO }> {
-  // SGS limita /ultimos/N a 20 pontos para a série diária. Consulta por intervalo.
-  // Na primeira atualização, quatro anos; próximas consultas repetem sete dias
-  // para incorporar correções oficiais (sem baixar novamente toda a série).
+  database: ContasDatabase = db,
+  opcoes?: { timeoutMs?: number; maxTentativas?: number }
+): Promise<{ taxa: number; data: DataISO; pontosSincronizados: number }> {
+  const timeoutMs = opcoes?.timeoutMs ?? 10000;
+  const maxTentativas = opcoes?.maxTentativas ?? 2;
+
   const configuracao = await database.configuracoes.get('principal');
   const hoje = new Date();
   const inicio = new Date(hoje.getFullYear() - 4, hoje.getMonth(), hoje.getDate());
@@ -75,53 +115,82 @@ export async function tentarAtualizarCdiPublico(
   if (ultimo) {
     const [ano = hoje.getFullYear(), mes = 1, dia = 1] = ultimo.split('-').map(Number);
     const sobreposicao = new Date(ano, mes - 1, dia - 7);
-    if (sobreposicao <= hoje && sobreposicao > inicio)
+    if (sobreposicao <= hoje && sobreposicao > inicio) {
       inicio.setTime(sobreposicao.getTime());
+    }
   }
   const br = (d: Date) =>
     `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  const urlAnual =
+    'https://api.bcb.gov.br/dados/serie/bcdata.sgs.4389/dados/ultimos/1?formato=json';
   const urlDiario =
     'https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=' +
     br(inicio) +
     '&dataFinal=' +
     br(hoje);
-  const [anual, diario] = await Promise.all([
-    fetch(
-      'https://api.bcb.gov.br/dados/serie/bcdata.sgs.4389/dados/ultimos/1?formato=json',
-      { signal: AbortSignal.timeout(12000) }
-    ),
-    fetch(urlDiario, { signal: AbortSignal.timeout(12000) }),
+
+  const [anualJson, diarioJson] = await Promise.all([
+    buscarJsonBcb(urlAnual, timeoutMs, maxTentativas),
+    buscarJsonBcb(urlDiario, timeoutMs, maxTentativas),
   ]);
-  if (!anual.ok || !diario.ok)
-    throw new Error('Serviço público do Banco Central indisponível.');
-  function interpretar(item: { data?: string; valor?: string }) {
-    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(item.data ?? '');
-    const taxa = Number(item.valor?.replace(',', '.'));
-    if (!m || !item.valor || !Number.isFinite(taxa) || taxa < 0)
-      throw new Error('Dado CDI inválido.');
-    return { data: `${m[3]}-${m[2]}-${m[1]}`, taxa };
+
+  if (!Array.isArray(anualJson) || !Array.isArray(diarioJson)) {
+    throw new Error('Formato de resposta inválido da API do Banco Central.');
   }
-  const [atual, ...extra] = (await anual.json()) as Array<{
-    data?: string;
-    valor?: string;
-  }>;
-  if (!atual || extra.length) throw new Error('Série anual inválida.');
-  const { taxa, data: dataIso } = interpretar(atual);
-  const pontos = ((await diario.json()) as Array<{ data?: string; valor?: string }>).map(
-    interpretar
-  );
-  if (!pontos.length) throw new Error('Histórico CDI vazio.');
+
+  function interpretar(
+    item: unknown,
+    limiteSuperior: number
+  ): { data: DataISO; taxa: number } {
+    if (!item || typeof item !== 'object') {
+      throw new Error('Dado CDI inválido.');
+    }
+    const reg = item as { data?: unknown; valor?: unknown };
+    const dataStr = typeof reg.data === 'string' ? reg.data.trim() : '';
+    const valorStr = typeof reg.valor === 'string' ? reg.valor.trim() : '';
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataStr);
+    const taxa = Number(valorStr.replace(',', '.'));
+    if (!m || !valorStr || !Number.isFinite(taxa) || taxa < 0 || taxa > limiteSuperior) {
+      throw new Error('Dado CDI fora dos limites ou formato inválido.');
+    }
+    const dataIso = validarDataCivil(`${m[3]}-${m[2]}-${m[1]}`);
+    return { data: dataIso, taxa };
+  }
+
+  if (anualJson.length !== 1) {
+    throw new Error('Série anual CDI inválida.');
+  }
+  const { taxa, data: dataIso } = interpretar(anualJson[0], 100);
+
+  if (diarioJson.length === 0) {
+    throw new Error('Histórico diário CDI vazio.');
+  }
+  const datasVistas = new Set<string>();
+  const pontos = diarioJson.map((item) => {
+    const parsed = interpretar(item, 5);
+    if (datasVistas.has(parsed.data)) {
+      throw new Error(`Data duplicada na série CDI recebida: ${parsed.data}`);
+    }
+    datasVistas.add(parsed.data);
+    return parsed;
+  });
+
   await alteracaoAtomica(database, async () => {
     const config = await database.configuracoes.get('principal');
     if (!config) throw new Error('Configuração ausente.');
     const mapa = new Map((config.serieHistoricaCdi ?? []).map((p) => [p.data, p]));
-    for (const p of pontos)
-      mapa.set(p.data, {
-        ...mapa.get(p.data),
-        data: p.data,
-        taxaDiariaPercentual: p.taxa,
+    for (const pt of pontos) {
+      mapa.set(pt.data, {
+        ...mapa.get(pt.data),
+        data: pt.data,
+        taxaDiariaPercentual: pt.taxa,
       });
-    mapa.set(dataIso, { ...mapa.get(dataIso), data: dataIso, taxaAnualPercentual: taxa });
+    }
+    mapa.set(dataIso, {
+      ...mapa.get(dataIso),
+      data: dataIso,
+      taxaAnualPercentual: taxa,
+    });
     const nova = configuracaoSistemaSchema.parse({
       ...config,
       serieHistoricaCdi: [...mapa.values()].sort((a, b) => a.data.localeCompare(b.data)),
@@ -131,8 +200,9 @@ export async function tentarAtualizarCdiPublico(
     });
     await database.configuracoes.put(nova);
   });
+
   if (database === db) notificarAlteracaoDados();
-  return { taxa, data: dataIso };
+  return { taxa, data: dataIso, pontosSincronizados: pontos.length };
 }
 
 /** Reinicializa toda a base financeira para o estado zerado da Edição 2027. */

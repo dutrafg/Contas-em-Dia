@@ -17,6 +17,7 @@ import {
   despesaSchema,
   emergenciaSchema,
   faturaSchema,
+  favoritoLancamentoSchema,
   investimentoSchema,
   metadadoSistemaSchema,
   orcamentoSchema,
@@ -63,6 +64,7 @@ const backupSchema = z.object({
     resgates: z.array(resgateSchema),
     emergencias: z.array(emergenciaSchema),
     recorrencias: z.array(recorrenciaSchema),
+    favoritos: z.array(favoritoLancamentoSchema).optional().default([]),
     configuracoes: z.array(configuracaoSistemaSchema),
     metadados: z.array(metadadoSistemaSchema),
   }),
@@ -103,6 +105,7 @@ async function lerSnapshotNoBanco(database: ContasDatabase) {
     resgates: await database.resgates.toArray(),
     emergencias: await database.emergencias.toArray(),
     recorrencias: await database.recorrencias.toArray(),
+    favoritos: await database.favoritos.toArray(),
     configuracoes: await database.configuracoes.toArray(),
     metadados: await database.metadados.toArray(),
   };
@@ -219,6 +222,7 @@ export function validarBackupJson(conteudoJson: string): ResumoValidacaoBackup {
     ['resgates', d.resgates],
     ['emergencias', d.emergencias],
     ['recorrencias', d.recorrencias],
+    ['favoritos', d.favoritos],
     ['configuracoes', d.configuracoes],
     ['metadados', d.metadados],
   ];
@@ -481,13 +485,17 @@ export function validarBackupJson(conteudoJson: string): ResumoValidacaoBackup {
       (a.reservaId && !reservas.has(a.reservaId))
     )
       return erro('Aporte com referência inválida: ' + a.id);
-  for (const r of d.resgates)
+  for (const r of d.resgates) {
+    const temTributoInformado = r.irCentavos !== undefined || r.iofCentavos !== undefined;
     if (
       obterCompetencia(r.data) !== r.competencia ||
-      r.valorLiquidoCentavos !==
-        r.valorBrutoCentavos - (r.irCentavos ?? 0) - (r.iofCentavos ?? 0)
+      r.valorLiquidoCentavos > r.valorBrutoCentavos ||
+      (temTributoInformado &&
+        r.valorLiquidoCentavos !==
+          r.valorBrutoCentavos - (r.irCentavos ?? 0) - (r.iofCentavos ?? 0))
     )
       return erro('Resgate incompatível: ' + r.id);
+  }
   for (const o of d.orcamentos)
     if (
       (o.escopo === 'cartao' && (!o.referenciaId || !idsCartoes.has(o.referenciaId))) ||
@@ -600,6 +608,7 @@ export async function restaurarBackupSeguro(
     if (d.resgates.length) await database.resgates.bulkAdd(d.resgates);
     if (d.emergencias.length) await database.emergencias.bulkAdd(d.emergencias);
     if (d.recorrencias.length) await database.recorrencias.bulkAdd(d.recorrencias);
+    if (d.favoritos.length) await database.favoritos.bulkAdd(d.favoritos);
 
     if (opcoes?.injetarFalhaTeste) {
       throw new Error('Falha simulada durante restauração para validação de rollback.');
@@ -630,8 +639,22 @@ export async function restaurarBackupSeguro(
   return { backupPreventivoJson, resumo };
 }
 
+/**
+ * A11: Neutraliza injeção de fórmulas em células textuais CSV (=, +, -, @ e caracteres de controle)
+ * sem alterar colunas numéricas ou datas legítimas.
+ */
 function escaparCsv(valor: string): string {
-  const limpo = valor.replace(/"/g, '""');
+  // Remove caracteres de controle perigosos (exceto tab/quebra que viram espaço)
+  let seguro = Array.from(valor.replace(/[\r\n\t]+/g, ' '))
+    .filter((ch) => {
+      const code = ch.charCodeAt(0);
+      return code >= 32 && code !== 127;
+    })
+    .join('');
+  if (/^[\s]*[=+\-@]/.test(seguro)) {
+    seguro = `'${seguro}`;
+  }
+  const limpo = seguro.replace(/"/g, '""');
   return `"${limpo}"`;
 }
 

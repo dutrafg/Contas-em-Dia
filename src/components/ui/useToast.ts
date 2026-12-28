@@ -1,8 +1,9 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 
 export type TipoToast = 'success' | 'error' | 'info';
 
 interface ToastContextValue {
+  avisos: ReactNode;
   notificar: (
     texto: string,
     tipo?: TipoToast,

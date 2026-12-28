@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AppContext, type DestinoNavegacao } from '@/app/useApp';
+import {
+  AppContext,
+  type DestinoNavegacao,
+  type ModoLancamentoRapido,
+  type PrefillLancamentoRapido,
+} from '@/app/useApp';
 import { inicializarBancoLocal } from '@/data/database/seed';
 import { inscreverAlteracaoDados } from '@/services/crossTabSync';
 import { db } from '@/data/database/schema';
 import { atualizarTema } from '@/data/repositories/configuracaoRepository';
-import { COMPETENCIA_INICIAL_2027, deslocarCompetencia } from '@/domain/finance/date';
+import {
+  gerarRecorrenciasMes,
+  limparFalhasRecorrencia,
+  registrarFalhaRecorrencia,
+} from '@/data/repositories/recorrenciaRepository';
+import { COMPETENCIA_INICIAL_2027, deslocarCompetencia, hojeCivil } from '@/domain/finance/date';
 import type {
   CompetenciaMensal,
   ConfiguracaoSistema,
@@ -25,9 +35,10 @@ function aplicarTemaNoDocumento(tema: TemaPreferido): void {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [destino, setDestino] = useState<DestinoNavegacao>('inicio');
-  const [competencia, setCompetencia] = useState<CompetenciaMensal>(
-    COMPETENCIA_INICIAL_2027
-  );
+  const [competencia, setCompetencia] = useState<CompetenciaMensal>(() => {
+    const atual = hojeCivil().slice(0, 7);
+    return atual > COMPETENCIA_INICIAL_2027 ? atual : COMPETENCIA_INICIAL_2027;
+  });
   const [configuracao, setConfiguracao] = useState<ConfiguracaoSistema | null>(null);
   const [totalCategorias, setTotalCategorias] = useState(0);
   const [armazenamentoPersistente, setArmazenamentoPersistente] = useState<
@@ -35,6 +46,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   >(undefined);
   const [carregando, setCarregando] = useState(true);
   const [erroInicializacao, setErroInicializacao] = useState<string | null>(null);
+  const [erroRecorrencia, setErroRecorrencia] = useState<string | null>(null);
+
+  // Central de lançamento rápido (R38)
+  const [lancamentoRapidoAberto, setLancamentoRapidoAberto] = useState(false);
+  const [modoLancamentoRapido, setModoLancamentoRapido] =
+    useState<ModoLancamentoRapido>('despesa');
+  const [prefillLancamento, setPrefillLancamento] =
+    useState<PrefillLancamentoRapido | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -71,20 +90,64 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => mediaQuery.removeEventListener('change', aoAlterar);
   }, [configuracao]);
 
-  useEffect(() => inscreverAlteracaoDados(() => {
-    void db.configuracoes.get('principal').then(c => {if(c){setConfiguracao(c);aplicarTemaNoDocumento(c.tema);}});
-  }), []);
+  const executarGeracaoRecorrencias = useCallback(async (comp: CompetenciaMensal) => {
+    if (comp < COMPETENCIA_INICIAL_2027) return;
+    try {
+      await gerarRecorrenciasMes(comp);
+      setErroRecorrencia(null);
+      limparFalhasRecorrencia();
+    } catch (err: unknown) {
+      const registro = registrarFalhaRecorrencia(comp, err);
+      setErroRecorrencia(
+        `Não foi possível gerar recorrências de ${comp}: ${registro.mensagem}`
+      );
+    }
+  }, []);
+
+  // R41 + C08: geração automática, idempotente, transacional e com relatório explícito de falha
+  useEffect(() => {
+    if (carregando || competencia < COMPETENCIA_INICIAL_2027) return;
+    void executarGeracaoRecorrencias(competencia);
+  }, [carregando, competencia, executarGeracaoRecorrencias]);
+
+  useEffect(
+    () =>
+      inscreverAlteracaoDados(() => {
+        void db.configuracoes.get('principal').then((c) => {
+          if (c) {
+            setConfiguracao(c);
+            aplicarTemaNoDocumento(c.tema);
+          }
+        });
+      }),
+    []
+  );
+
+  const podeVoltarMes = competencia > COMPETENCIA_INICIAL_2027;
 
   const avancarMes = useCallback(() => {
     setCompetencia((atual) => deslocarCompetencia(atual, 1));
   }, []);
 
+  // C09: Impede navegação para competências anteriores a janeiro de 2027
   const voltarMes = useCallback(() => {
-    setCompetencia((atual) => deslocarCompetencia(atual, -1));
+    setCompetencia((atual) => {
+      if (atual <= COMPETENCIA_INICIAL_2027) return COMPETENCIA_INICIAL_2027;
+      const anterior = deslocarCompetencia(atual, -1);
+      return anterior < COMPETENCIA_INICIAL_2027 ? COMPETENCIA_INICIAL_2027 : anterior;
+    });
   }, []);
 
   const irParaCompetenciaInicial = useCallback(() => {
     setCompetencia(COMPETENCIA_INICIAL_2027);
+  }, []);
+
+  const tentarNovamenteRecorrencias = useCallback(async () => {
+    await executarGeracaoRecorrencias(competencia);
+  }, [competencia, executarGeracaoRecorrencias]);
+
+  const dispensarErroRecorrencia = useCallback(() => {
+    setErroRecorrencia(null);
   }, []);
 
   const alterarTema = useCallback(async (tema: TemaPreferido) => {
@@ -93,12 +156,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     aplicarTemaNoDocumento(atualizada.tema);
   }, []);
 
+  const abrirLancamentoRapido = useCallback(
+    (modo: ModoLancamentoRapido = 'despesa', prefill?: PrefillLancamentoRapido) => {
+      setModoLancamentoRapido(prefill?.modo ?? modo);
+      setPrefillLancamento(prefill ?? null);
+      setLancamentoRapidoAberto(true);
+    },
+    []
+  );
+
+  const fecharLancamentoRapido = useCallback(() => {
+    setLancamentoRapidoAberto(false);
+    setPrefillLancamento(null);
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
         destino,
         setDestino,
         competencia,
+        podeVoltarMes,
         avancarMes,
         voltarMes,
         irParaCompetenciaInicial,
@@ -107,7 +185,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
         armazenamentoPersistente,
         carregando,
         erroInicializacao,
+        erroRecorrencia,
+        tentarNovamenteRecorrencias,
+        dispensarErroRecorrencia,
         alterarTema,
+        lancamentoRapidoAberto,
+        modoLancamentoRapido,
+        prefillLancamento,
+        abrirLancamentoRapido,
+        fecharLancamentoRapido,
       }}
     >
       {children}

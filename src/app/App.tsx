@@ -7,6 +7,7 @@ import { CartoesScreen } from '@/features/cartoes/CartoesScreen';
 import { ConfiguracoesScreen } from '@/features/configuracoes/ConfiguracoesScreen';
 import { DashboardScreen } from '@/features/dashboard/DashboardScreen';
 import { InvestimentosScreen } from '@/features/investimentos/InvestimentosScreen';
+import { CentralLancamentoModal } from '@/features/lancamento/CentralLancamentoModal';
 import { RegistrosScreen } from '@/features/registros/RegistrosScreen';
 
 // Lazy loading do módulo de gráficos (Recharts) para manter o JS inicial leve
@@ -15,7 +16,7 @@ const EstatisticasScreen = lazy(
 );
 
 function ConteudoPrincipal() {
-  const { destino, carregando, erroInicializacao } = useApp();
+  const { destino, carregando, erroInicializacao, lancamentoRapidoAberto } = useApp();
 
   if (carregando) {
     return (
@@ -40,7 +41,8 @@ function ConteudoPrincipal() {
     );
   }
 
-  switch (destino) {
+  const tela = (() => {
+    switch (destino) {
     case 'inicio':
       return <DashboardScreen />;
     case 'registros':
@@ -64,9 +66,17 @@ function ConteudoPrincipal() {
           <EstatisticasScreen />
         </Suspense>
       );
-    case 'configuracoes':
-      return <ConfiguracoesScreen />;
-  }
+      case 'configuracoes':
+        return <ConfiguracoesScreen />;
+    }
+  })();
+
+  return (
+    <>
+      {tela}
+      {lancamentoRapidoAberto && <CentralLancamentoModal />}
+    </>
+  );
 }
 
 export function App() {

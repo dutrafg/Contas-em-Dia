@@ -1,6 +1,7 @@
 import { alteracaoAtomica } from '@/data/database/alteracaoAtomica';
 import { db, type ContasDatabase } from '@/data/database/schema';
-import { obterCompetencia } from '@/domain/finance/date';
+import { DATA_INICIO_EDICAO_2027, obterCompetencia, validarDataDentroDaEdicao } from '@/domain/finance/date';
+import { MAX_CENTAVOS_SEGUROS } from '@/domain/finance/money';
 import {
   calcularReservaReceita,
   obterPercentualReservaPadrao,
@@ -33,13 +34,25 @@ export async function criarReceita(
   entrada: NovaReceitaInput,
   database: ContasDatabase = db
 ): Promise<Receita> {
-  if (entrada.valorCentavos <= 0 || !Number.isSafeInteger(entrada.valorCentavos)) {
-    throw new RangeError('Valor da receita deve ser positivo em centavos inteiros.');
+  if (
+    entrada.valorCentavos <= 0 ||
+    !Number.isSafeInteger(entrada.valorCentavos) ||
+    entrada.valorCentavos > MAX_CENTAVOS_SEGUROS
+  ) {
+    throw new RangeError('Valor da receita deve ser positivo em centavos inteiros dentro do limite seguro.');
+  }
+  if (!entrada.descricao.trim()) {
+    throw new RangeError('Descrição da receita é obrigatória.');
   }
 
   const agoraIso = new Date().toISOString();
   const receitaCriada = await alteracaoAtomica(database, async () => {
       const config = await database.configuracoes.get('principal');
+      const dataInicio = config?.dataInicioAcompanhamento ?? DATA_INICIO_EDICAO_2027;
+      validarDataDentroDaEdicao(entrada.dataPrevista, dataInicio);
+      if (entrada.dataRecebimento) {
+        validarDataDentroDaEdicao(entrada.dataRecebimento, dataInicio);
+      }
       const percentual =
         entrada.percentualReservaOverride ??
         obterPercentualReservaPadrao(
@@ -113,6 +126,8 @@ export async function confirmarRecebimentoReceita(
   const atualizada = await alteracaoAtomica(database, async () => {
       const atual = await database.receitas.get(receitaId);
       if (!atual) throw new Error('Receita não encontrada.');
+      const config = await database.configuracoes.get('principal');
+      validarDataDentroDaEdicao(dataRecebimento, config?.dataInicioAcompanhamento ?? DATA_INICIO_EDICAO_2027);
       if (atual.situacao === 'recebida') return atual;
 
       const valorReservadoCentavos = calcularReservaReceita(
@@ -192,13 +207,3 @@ export async function salvarAluno(
   return aluno;
 }
 
-export async function excluirAluno(
-  alunoId: string,
-  database: ContasDatabase = db
-): Promise<void> {
-  await alteracaoAtomica(database, async () => {
-    if (await database.receitas.where('alunoId').equals(alunoId).count()) await database.alunos.update(alunoId, {ativo:false,atualizadoEm:new Date().toISOString()});
-    else await database.alunos.delete(alunoId);
-  });
-  if (database === db) notificarAlteracaoDados();
-}
