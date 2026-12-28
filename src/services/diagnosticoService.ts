@@ -874,7 +874,8 @@ export async function executarDiagnostico(
                 await base(),
                 '2027-01-26'
               ).saldoLivreCentavos;
-              await registrarAporte(
+              const despesasAntes = await iso.despesas.count();
+              const aporte = await registrarAporte(
                 {
                   investimentoId: inv.id,
                   data: '2027-01-20',
@@ -889,6 +890,15 @@ export async function executarDiagnostico(
               ).saldoLivreCentavos;
               if (antes !== 270000 || depois !== 270000)
                 throw new Error('Desconto duplicado ou caixa errado.');
+              const gravado = await iso.aportes.get(aporte.id);
+              if (
+                gravado?.origemRecurso !== 'reserva_salario' ||
+                gravado.valorCentavos !== 30000 ||
+                (await iso.despesas.count()) !== despesasAntes
+              )
+                throw new Error(
+                  'Aporte não preservou origem, valor ou separação da despesa.'
+                );
               return {
                 observado: `${antes} → ${depois}c`,
                 evidencia: 'Receita, reserva e aporte efetivamente persistidos',

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-rc.8 — R59 (2026-12-28)
+
+- Central de lançamento: Despesa, Receita e Investir; Mercado permanece categoria com limite próprio.
+- Formulário de aporte compartilhado entre a central e Investimentos, com origem da reserva e proteção contra toque duplicado.
+- Sem alteração do esquema IndexedDB ou das regras financeiras; diagnóstico D18 ampliado.
+
 ## 2.0.0-rc.7 — R56–R58 (2026-12-28)
 
 - Receitas recorrentes identificadas pela competência prevista, preservando o mês seguinte em recebimentos atrasados.

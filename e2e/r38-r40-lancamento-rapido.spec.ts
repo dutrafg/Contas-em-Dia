@@ -18,7 +18,9 @@ test.describe('R38–R40 — Central de lançamento rápido, despesas simplifica
     await campoValor.pressSequentially('38,50');
 
     // Seleciona categoria rápida Alimentação (ou mantém) e salva sem preencher descrição
-    await dialog.getByRole('button', { name: 'Mercado', exact: true }).first().click();
+    await dialog
+      .getByLabel('Categoria', { exact: true })
+      .selectOption({ label: 'Mercado' });
     await dialog.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(dialog).toBeHidden();
     const duracaoMs = Date.now() - inicioMs;
@@ -38,8 +40,10 @@ test.describe('R38–R40 — Central de lançamento rápido, despesas simplifica
     await page.locator('main').getByRole('button', { name: 'Novo lançamento' }).click();
     const dialog = page.getByRole('dialog', { name: 'Novo lançamento' });
 
-    // Salvar e novo na aba Mercado
-    await dialog.getByRole('button', { name: 'Mercado', exact: true }).first().click();
+    // Salvar e novo na categoria Mercado
+    await dialog
+      .getByLabel('Categoria', { exact: true })
+      .selectOption({ label: 'Mercado' });
     await dialog.getByLabel('Valor').pressSequentially('120,00');
     await dialog.getByRole('button', { name: 'Salvar e novo' }).click();
 

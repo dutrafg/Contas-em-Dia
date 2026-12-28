@@ -7,14 +7,9 @@ import type {
 } from '@/domain/types/finance';
 
 export type DestinoNavegacao =
-  | 'inicio'
-  | 'registros'
-  | 'cartoes'
-  | 'investimentos'
-  | 'estatistica'
-  | 'configuracoes';
+  'inicio' | 'registros' | 'cartoes' | 'investimentos' | 'estatistica' | 'configuracoes';
 
-export type ModoLancamentoRapido = 'despesa' | 'receita' | 'mercado';
+export type ModoLancamentoRapido = 'despesa' | 'receita' | 'investir';
 
 export interface PrefillLancamentoRapido {
   modo?: ModoLancamentoRapido;

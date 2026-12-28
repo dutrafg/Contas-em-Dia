@@ -1,8 +1,8 @@
 # Contas em Dia 2.0 — Edição 2027
 
-**2.0.0-rc.7 · R58 — candidata para homologação física.**
+**2.0.0-rc.8 · R59 — candidata para homologação física.**
 
-Aplicativo local-first de finanças pessoais. Base R55, estabilizada na R58 sem novas funcionalidades. Homologação física pendente.
+Aplicativo local-first de finanças pessoais. Base R58, com aporte rápido no lugar do atalho Mercado. Homologação física pendente.
 
 ## Executar
 
@@ -21,7 +21,7 @@ React / TypeScript / Vite / Tailwind / CSS Variables; Dexie + IndexedDB; Zod; Re
 
 ## Continuidade
 
-Preservar o banco IndexedDB v3, UUIDs e backup. A R58 mantém o mesmo esquema da R55 e compatibilidade histórica. Não publicar sem aprovação.
+Preservar o banco IndexedDB v3, UUIDs e backup. A R59 mantém o mesmo esquema da R55 e compatibilidade histórica. Não publicar sem aprovação.
 
 ## Recuperação da versão 1.6.8
 

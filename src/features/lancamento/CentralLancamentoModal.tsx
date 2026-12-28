@@ -47,6 +47,7 @@ import type {
   SituacaoReceita,
   TipoDespesa,
 } from '@/domain/types/finance';
+import { FormularioAporte } from '@/features/investimentos/FormularioAporte';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 const STORAGE_ULTIMA_FORMA = 'ced_ultima_forma_pagamento_v1';
@@ -79,10 +80,12 @@ export function CentralLancamentoModal() {
     modoLancamentoRapido,
     prefillLancamento,
     fecharLancamentoRapido,
+    setDestino,
   } = useApp();
   const { notificar } = useToast();
   const dados = useDadosFinanceiros();
 
+  const [aporteAlterado, setAporteAlterado] = useState(false);
   const [modo, setModo] = useState<ModoLancamentoRapido>('despesa');
   const [valor, setValor] = useState('');
   const [categoriaId, setCategoriaId] = useState(CATEGORIA_MERCADO_ID);
@@ -165,11 +168,9 @@ export function CentralLancamentoModal() {
     setData(padraoData);
 
     const catPadrao =
-      modoInicial === 'mercado'
-        ? CATEGORIA_MERCADO_ID
-        : usarPrefill && prefillLancamento?.categoriaId
-          ? prefillLancamento.categoriaId
-          : (maisUsadasIds[0] ?? categoriasAtivas[0]?.id ?? CATEGORIA_MERCADO_ID);
+      usarPrefill && prefillLancamento?.categoriaId
+        ? prefillLancamento.categoriaId
+        : (maisUsadasIds[0] ?? categoriasAtivas[0]?.id ?? CATEGORIA_MERCADO_ID);
     setCategoriaId(catPadrao);
 
     const ultimaForma =
@@ -193,6 +194,7 @@ export function CentralLancamentoModal() {
   useEffect(() => {
     if (lancamentoRapidoAberto) {
       inicializarEstado(modoLancamentoRapido, true);
+      setAporteAlterado(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lancamentoRapidoAberto, modoLancamentoRapido, prefillLancamento]);
@@ -213,9 +215,6 @@ export function CentralLancamentoModal() {
   function trocarModo(novoModo: ModoLancamentoRapido) {
     setModo(novoModo);
     setErroValor(undefined);
-    if (novoModo === 'mercado') {
-      setCategoriaId(CATEGORIA_MERCADO_ID);
-    }
   }
 
   // C05: Impacto no limite de mercado alinhado ao painel (usa competência da data do lançamento e separa realizadas de previstas)
@@ -238,11 +237,11 @@ export function CentralLancamentoModal() {
     [dados.despesas, competenciaLancamento, referenciaMercado]
   );
 
-  const categoriaEfetiva = modo === 'mercado' ? CATEGORIA_MERCADO_ID : categoriaId;
+  const categoriaEfetiva = categoriaId;
 
   const impactoMercado = useMemo(() => {
     if (
-      modo === 'receita' ||
+      modo !== 'despesa' ||
       categoriaEfetiva !== CATEGORIA_MERCADO_ID ||
       limiteMercadoCentavos <= 0
     ) {
@@ -369,7 +368,7 @@ export function CentralLancamentoModal() {
         categoriasAtivas[0]?.id ??
         CATEGORIA_MERCADO_ID;
       const formaFav = fav.formaPagamento ?? lerUltimaFormaPagamento();
-      setModo(catFav === CATEGORIA_MERCADO_ID ? 'mercado' : 'despesa');
+      setModo('despesa');
       setCategoriaId(catFav);
       setFormaPagamento(formaFav);
       setCartaoId(formaFav === 'credito' ? (cartoesAtivos[0]?.id ?? '') : '');
@@ -414,7 +413,7 @@ export function CentralLancamentoModal() {
   }
 
   async function executarSalvamento(continuarNovo: boolean) {
-    if (salvandoRef.current) return;
+    if (salvandoRef.current || modo === 'investir') return;
 
     const erroVal = validarTextoDinheiro(valor, {
       obrigatorio: true,
@@ -516,12 +515,7 @@ export function CentralLancamentoModal() {
           });
         }
 
-        notificar(
-          modo === 'mercado'
-            ? 'Compra de mercado registrada.'
-            : 'Despesa registrada com sucesso.',
-          'success'
-        );
+        notificar('Despesa registrada com sucesso.', 'success');
       }
 
       if (continuarNovo) {
@@ -541,7 +535,7 @@ export function CentralLancamentoModal() {
   }
 
   const temAlteracoes = Boolean(
-    valor.trim() || descricao.trim() || estabelecimento.trim()
+    valor.trim() || descricao.trim() || estabelecimento.trim() || aporteAlterado
   );
 
   return (
@@ -555,8 +549,8 @@ export function CentralLancamentoModal() {
         {(
           [
             { id: 'despesa', rotulo: 'Despesa' },
-            { id: 'mercado', rotulo: 'Mercado' },
             { id: 'receita', rotulo: 'Receita' },
+            { id: 'investir', rotulo: 'Investir' },
           ] as const
         ).map((tab) => (
           <button
@@ -575,7 +569,19 @@ export function CentralLancamentoModal() {
         ))}
       </div>
 
-      {favoritosDoModo.length > 0 && (
+      {/* Preserva o rascunho de aporte ao alternar os tipos de lançamento. */}
+      <FormularioAporte
+        visivel={modo === 'investir'}
+        investimentos={dados.investimentos}
+        onConcluido={fecharLancamentoRapido}
+        onAlteracao={setAporteAlterado}
+        onCadastrarCdb={() => {
+          fecharLancamentoRapido();
+          setDestino('investimentos');
+        }}
+      />
+
+      {modo !== 'investir' && favoritosDoModo.length > 0 && (
         <div className="mb-3 space-y-1.5">
           <p className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
             Favoritos (toque para preencher)
@@ -613,333 +619,334 @@ export function CentralLancamentoModal() {
         </div>
       )}
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void executarSalvamento(false);
-        }}
-        className="space-y-4"
-      >
-        {/* 1. Valor como primeiro campo */}
-        <CampoDinheiro
-          label="Valor"
-          required
-          destaque
-          autoFoco
-          value={valor}
-          onChange={(v) => {
-            setValor(v);
-            if (erroValor) setErroValor(undefined);
+      {modo !== 'investir' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void executarSalvamento(false);
           }}
-          error={erroValor}
-        />
+          className="space-y-4"
+        >
+          {/* 1. Valor como primeiro campo */}
+          <CampoDinheiro
+            label="Valor"
+            required
+            destaque
+            autoFoco
+            value={valor}
+            onChange={(v) => {
+              setValor(v);
+              if (erroValor) setErroValor(undefined);
+            }}
+            error={erroValor}
+          />
 
-        {/* 2. Campos específicos por modo */}
-        {modo !== 'receita' ? (
-          <>
-            {modo === 'despesa' && (
-              <CampoCategoria
-                categorias={categoriasAtivas}
-                value={categoriaId}
-                onChange={setCategoriaId}
-                maisUsadasIds={maisUsadasIds}
-                sugestaoId={categoriaSugeridaId}
+          {/* 2. Campos específicos por modo */}
+          {modo !== 'receita' ? (
+            <>
+              {modo === 'despesa' && (
+                <CampoCategoria
+                  categorias={categoriasAtivas}
+                  value={categoriaId}
+                  onChange={setCategoriaId}
+                  maisUsadasIds={maisUsadasIds}
+                  sugestaoId={categoriaSugeridaId}
+                />
+              )}
+
+              <Input
+                label="Descrição (opcional)"
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                placeholder="Opcional — usa o nome da categoria se vazio"
               />
-            )}
 
-            <Input
-              label="Descrição (opcional)"
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              placeholder={
-                modo === 'mercado'
-                  ? 'Ex.: Compra da semana (padrão: Mercado)'
-                  : 'Opcional — usa o nome da categoria se vazio'
-              }
-            />
+              <CampoData value={data} onChange={alterarData} />
 
-            <CampoData value={data} onChange={alterarData} />
+              <SeletorFormaPagamento
+                value={formaPagamento}
+                onChange={(novaForma) => {
+                  setFormaPagamento(novaForma);
+                  if (novaForma === 'credito' && !cartaoId && cartoesAtivos[0]) {
+                    setCartaoId(cartoesAtivos[0].id);
+                  }
+                }}
+              />
 
-            <SeletorFormaPagamento
-              value={formaPagamento}
-              onChange={(novaForma) => {
-                setFormaPagamento(novaForma);
-                if (novaForma === 'credito' && !cartaoId && cartoesAtivos[0]) {
-                  setCartaoId(cartoesAtivos[0].id);
-                }
-              }}
-            />
-
-            {formaPagamento === 'credito' && (
-              <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 space-y-3">
-                {cartoesAtivos.length === 0 ? (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs text-ink-secondary">
-                        Nenhum cartão cadastrado ainda.
-                      </p>
-                      {!criandoCartaoRapido && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setCriandoCartaoRapido(true)}
-                        >
-                          <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                          Cadastrar cartão
-                        </Button>
-                      )}
-                    </div>
-                    {criandoCartaoRapido && (
-                      <div className="space-y-2 border-t border-line-subtle pt-2">
-                        <Input
-                          label="Nome do cartão"
-                          value={novoCartaoNome}
-                          onChange={(e) => setNovoCartaoNome(e.target.value)}
-                          placeholder="Ex.: Inter Mastercard"
-                        />
-                        <div className="grid grid-cols-2 gap-2">
-                          <Input
-                            label="Dia fechamento"
-                            type="number"
-                            min={1}
-                            max={31}
-                            value={novoCartaoFechamento}
-                            onChange={(e) => setNovoCartaoFechamento(e.target.value)}
-                          />
-                          <Input
-                            label="Dia vencimento"
-                            type="number"
-                            min={1}
-                            max={31}
-                            value={novoCartaoVencimento}
-                            onChange={(e) => setNovoCartaoVencimento(e.target.value)}
-                          />
-                        </div>
-                        <div className="flex justify-end gap-2">
+              {formaPagamento === 'credito' && (
+                <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 space-y-3">
+                  {cartoesAtivos.length === 0 ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-ink-secondary">
+                          Nenhum cartão cadastrado ainda.
+                        </p>
+                        {!criandoCartaoRapido && (
                           <Button
                             size="sm"
-                            variant="ghost"
-                            onClick={() => setCriandoCartaoRapido(false)}
+                            variant="secondary"
+                            onClick={() => setCriandoCartaoRapido(true)}
                           >
-                            Cancelar
+                            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                            Cadastrar cartão
                           </Button>
-                          <Button size="sm" onClick={() => void cadastrarCartaoInline()}>
-                            Salvar cartão
-                          </Button>
-                        </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3">
-                    <Select
-                      label="Cartão"
-                      value={cartaoId}
-                      onChange={(e) => setCartaoId(e.target.value)}
-                    >
-                      <option value="">Sem vínculo de cartão</option>
-                      {cartoesAtivos.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nome}
-                        </option>
-                      ))}
-                    </Select>
-                    <Input
-                      label="Parcelas"
-                      type="number"
-                      min={1}
-                      max={MAX_PARCELAS_CARTAO}
-                      disabled={situacaoDespesa === 'prevista'}
-                      value={parcelas}
-                      onChange={(e) => setParcelas(e.target.value)}
-                    />
-                  </div>
-                )}
-                {situacaoDespesa === 'prevista' && (
-                  <p className="text-xs text-semantic-warning">
-                    Situação Prevista: será salva como previsão sem lançar na fatura até
-                    ser confirmada como paga.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {impactoMercado && (
-              <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-ink-primary">
-                    {impactoMercado.tipo === 'realizada'
-                      ? `Limite realizado de mercado (${formatarCompetenciaBR(competenciaLancamento)})`
-                      : `Projeção de mercado com previstas (${formatarCompetenciaBR(competenciaLancamento)})`}
-                  </span>
-                  <Badge tone={impactoMercado.avaliacao.tom}>
-                    {impactoMercado.avaliacao.rotulo}
-                  </Badge>
-                </div>
-                <p className="tabular-money mt-1 text-ink-secondary">
-                  {impactoMercado.tipo === 'realizada' ? (
-                    <>
-                      Total realizado:{' '}
-                      {formatarMoedaBRL(impactoMercado.avaliacao.gastoCentavos)} (
-                      {impactoMercado.avaliacao.percentual}% do limite).
-                      {impactoMercado.previstoTotal > 0
-                        ? ` Previstas à parte: ${formatarMoedaBRL(impactoMercado.previstoTotal)}.`
-                        : ''}
-                    </>
+                      {criandoCartaoRapido && (
+                        <div className="space-y-2 border-t border-line-subtle pt-2">
+                          <Input
+                            label="Nome do cartão"
+                            value={novoCartaoNome}
+                            onChange={(e) => setNovoCartaoNome(e.target.value)}
+                            placeholder="Ex.: Inter Mastercard"
+                          />
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input
+                              label="Dia fechamento"
+                              type="number"
+                              min={1}
+                              max={31}
+                              value={novoCartaoFechamento}
+                              onChange={(e) => setNovoCartaoFechamento(e.target.value)}
+                            />
+                            <Input
+                              label="Dia vencimento"
+                              type="number"
+                              min={1}
+                              max={31}
+                              value={novoCartaoVencimento}
+                              onChange={(e) => setNovoCartaoVencimento(e.target.value)}
+                            />
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setCriandoCartaoRapido(false)}
+                            >
+                              Cancelar
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => void cadastrarCartaoInline()}
+                            >
+                              Salvar cartão
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   ) : (
-                    <>
-                      Realizado atual: {formatarMoedaBRL(impactoMercado.realizadoAtual)} ·
-                      Projetado com previstas:{' '}
-                      {formatarMoedaBRL(impactoMercado.avaliacao.gastoCentavos)} (
-                      {impactoMercado.avaliacao.percentual}% do limite).
-                    </>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Select
+                        label="Cartão"
+                        value={cartaoId}
+                        onChange={(e) => setCartaoId(e.target.value)}
+                      >
+                        <option value="">Sem vínculo de cartão</option>
+                        {cartoesAtivos.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nome}
+                          </option>
+                        ))}
+                      </Select>
+                      <Input
+                        label="Parcelas"
+                        type="number"
+                        min={1}
+                        max={MAX_PARCELAS_CARTAO}
+                        disabled={situacaoDespesa === 'prevista'}
+                        value={parcelas}
+                        onChange={(e) => setParcelas(e.target.value)}
+                      />
+                    </div>
                   )}
-                </p>
-              </div>
-            )}
-
-            {/* Opções avançadas recolhidas por padrão (R39) */}
-            <div className="border-t border-line-subtle pt-2">
-              <button
-                type="button"
-                aria-expanded={maisOpcoes}
-                onClick={() => setMaisOpcoes((v) => !v)}
-                className="flex min-h-[40px] w-full items-center justify-between text-xs font-medium text-ink-secondary hover:text-ink-primary"
-              >
-                <span>Mais opções (estabelecimento, tipo, situação, repetir)</span>
-                {maisOpcoes ? (
-                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                )}
-              </button>
-
-              {maisOpcoes && (
-                <div className="mt-2 space-y-3 rounded-control bg-surface-canvas p-3">
-                  <Input
-                    label="Estabelecimento (opcional)"
-                    value={estabelecimento}
-                    onChange={(e) => setEstabelecimento(e.target.value)}
-                    placeholder="Ex.: Mercado Central"
-                  />
-                  <div className="grid grid-cols-2 gap-3">
-                    <Select
-                      label="Tipo"
-                      value={tipoDespesa}
-                      onChange={(e) => setTipoDespesa(e.target.value as TipoDespesa)}
-                    >
-                      <option value="variavel">Variável</option>
-                      <option value="fixa">Fixa</option>
-                    </Select>
-                    <Select
-                      label="Situação"
-                      value={situacaoDespesa}
-                      onChange={(e) =>
-                        setSituacaoDespesa(e.target.value as SituacaoDespesa)
-                      }
-                    >
-                      <option value="realizada">Paga</option>
-                      <option value="prevista">Prevista</option>
-                    </Select>
-                  </div>
-                  <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-medium text-ink-primary">
-                    <input
-                      type="checkbox"
-                      checked={repetirTodoMes}
-                      onChange={(e) => setRepetirTodoMes(e.target.checked)}
-                      className="h-4 w-4 rounded accent-[var(--accent)]"
-                    />
-                    Repetir todo mês automaticamente
-                  </label>
+                  {situacaoDespesa === 'prevista' && (
+                    <p className="text-xs text-semantic-warning">
+                      Situação Prevista: será salva como previsão sem lançar na fatura até
+                      ser confirmada como paga.
+                    </p>
+                  )}
                 </div>
               )}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Select
-                label="Origem"
-                value={origemReceita}
-                onChange={(e) => setOrigemReceita(e.target.value as OrigemReceita)}
-              >
-                <option value="salario">Salário principal ({pctSalario}%)</option>
-                <option value="personal">Personal trainer ({pctPersonal}%)</option>
-                <option value="outra">Outra receita (0%)</option>
-              </Select>
-              <Select
-                label="Situação"
-                value={situacaoReceita}
-                onChange={(e) => setSituacaoReceita(e.target.value as SituacaoReceita)}
-              >
-                <option value="recebida">Recebida</option>
-                <option value="prevista">Prevista</option>
-              </Select>
-            </div>
 
-            {previaReservaReceita && (
-              <div className="rounded-control border border-accent/25 bg-accent/5 p-3 text-xs">
-                <p className="font-medium text-ink-primary">
-                  Prévia automática da reserva ({percentualAplicadoReceita}%)
-                </p>
-                <p className="tabular-money mt-1 text-ink-secondary">
-                  Reserva obrigatória:{' '}
-                  <strong className="text-accent">
-                    {formatarMoedaBRL(previaReservaReceita.reserva)}
-                  </strong>{' '}
-                  · Saldo livre:{' '}
-                  <strong className="text-semantic-positive">
-                    {formatarMoedaBRL(previaReservaReceita.livre)}
-                  </strong>
-                </p>
+              {impactoMercado && (
+                <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-ink-primary">
+                      {impactoMercado.tipo === 'realizada'
+                        ? `Limite realizado de mercado (${formatarCompetenciaBR(competenciaLancamento)})`
+                        : `Projeção de mercado com previstas (${formatarCompetenciaBR(competenciaLancamento)})`}
+                    </span>
+                    <Badge tone={impactoMercado.avaliacao.tom}>
+                      {impactoMercado.avaliacao.rotulo}
+                    </Badge>
+                  </div>
+                  <p className="tabular-money mt-1 text-ink-secondary">
+                    {impactoMercado.tipo === 'realizada' ? (
+                      <>
+                        Total realizado:{' '}
+                        {formatarMoedaBRL(impactoMercado.avaliacao.gastoCentavos)} (
+                        {impactoMercado.avaliacao.percentual}% do limite).
+                        {impactoMercado.previstoTotal > 0
+                          ? ` Previstas à parte: ${formatarMoedaBRL(impactoMercado.previstoTotal)}.`
+                          : ''}
+                      </>
+                    ) : (
+                      <>
+                        Realizado atual: {formatarMoedaBRL(impactoMercado.realizadoAtual)}{' '}
+                        · Projetado com previstas:{' '}
+                        {formatarMoedaBRL(impactoMercado.avaliacao.gastoCentavos)} (
+                        {impactoMercado.avaliacao.percentual}% do limite).
+                      </>
+                    )}
+                  </p>
+                </div>
+              )}
+
+              {/* Opções avançadas recolhidas por padrão (R39) */}
+              <div className="border-t border-line-subtle pt-2">
+                <button
+                  type="button"
+                  aria-expanded={maisOpcoes}
+                  onClick={() => setMaisOpcoes((v) => !v)}
+                  className="flex min-h-[40px] w-full items-center justify-between text-xs font-medium text-ink-secondary hover:text-ink-primary"
+                >
+                  <span>Mais opções (estabelecimento, tipo, situação, repetir)</span>
+                  {maisOpcoes ? (
+                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
+
+                {maisOpcoes && (
+                  <div className="mt-2 space-y-3 rounded-control bg-surface-canvas p-3">
+                    <Input
+                      label="Estabelecimento (opcional)"
+                      value={estabelecimento}
+                      onChange={(e) => setEstabelecimento(e.target.value)}
+                      placeholder="Ex.: Mercado Central"
+                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <Select
+                        label="Tipo"
+                        value={tipoDespesa}
+                        onChange={(e) => setTipoDespesa(e.target.value as TipoDespesa)}
+                      >
+                        <option value="variavel">Variável</option>
+                        <option value="fixa">Fixa</option>
+                      </Select>
+                      <Select
+                        label="Situação"
+                        value={situacaoDespesa}
+                        onChange={(e) =>
+                          setSituacaoDespesa(e.target.value as SituacaoDespesa)
+                        }
+                      >
+                        <option value="realizada">Paga</option>
+                        <option value="prevista">Prevista</option>
+                      </Select>
+                    </div>
+                    <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-medium text-ink-primary">
+                      <input
+                        type="checkbox"
+                        checked={repetirTodoMes}
+                        onChange={(e) => setRepetirTodoMes(e.target.checked)}
+                        className="h-4 w-4 rounded accent-[var(--accent)]"
+                      />
+                      Repetir todo mês automaticamente
+                    </label>
+                  </div>
+                )}
               </div>
-            )}
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Select
+                  label="Origem"
+                  value={origemReceita}
+                  onChange={(e) => setOrigemReceita(e.target.value as OrigemReceita)}
+                >
+                  <option value="salario">Salário principal ({pctSalario}%)</option>
+                  <option value="personal">Personal trainer ({pctPersonal}%)</option>
+                  <option value="outra">Outra receita (0%)</option>
+                </Select>
+                <Select
+                  label="Situação"
+                  value={situacaoReceita}
+                  onChange={(e) => setSituacaoReceita(e.target.value as SituacaoReceita)}
+                >
+                  <option value="recebida">Recebida</option>
+                  <option value="prevista">Prevista</option>
+                </Select>
+              </div>
 
-            <Input
-              label="Descrição (opcional)"
-              value={descricao}
-              onChange={(e) => setDescricao(e.target.value)}
-              placeholder="Ex.: Salário mensal ou Aulas de personal"
-            />
+              {previaReservaReceita && (
+                <div className="rounded-control border border-accent/25 bg-accent/5 p-3 text-xs">
+                  <p className="font-medium text-ink-primary">
+                    Prévia automática da reserva ({percentualAplicadoReceita}%)
+                  </p>
+                  <p className="tabular-money mt-1 text-ink-secondary">
+                    Reserva obrigatória:{' '}
+                    <strong className="text-accent">
+                      {formatarMoedaBRL(previaReservaReceita.reserva)}
+                    </strong>{' '}
+                    · Saldo livre:{' '}
+                    <strong className="text-semantic-positive">
+                      {formatarMoedaBRL(previaReservaReceita.livre)}
+                    </strong>
+                  </p>
+                </div>
+              )}
 
-            <CampoData value={data} onChange={alterarData} />
-
-            <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-medium text-ink-primary">
-              <input
-                type="checkbox"
-                checked={repetirTodoMes}
-                onChange={(e) => setRepetirTodoMes(e.target.checked)}
-                className="h-4 w-4 rounded accent-[var(--accent)]"
+              <Input
+                label="Descrição (opcional)"
+                value={descricao}
+                onChange={(e) => setDescricao(e.target.value)}
+                placeholder="Ex.: Salário mensal ou Aulas de personal"
               />
-              Repetir todo mês automaticamente
-            </label>
-          </>
-        )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={salvando}
-            onClick={() => void salvarComoFavorito()}
-          >
-            <Star className="h-3.5 w-3.5" aria-hidden="true" />
-            Favoritar
-          </Button>
-          <div className="flex flex-wrap items-center gap-2">
+              <CampoData value={data} onChange={alterarData} />
+
+              <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-medium text-ink-primary">
+                <input
+                  type="checkbox"
+                  checked={repetirTodoMes}
+                  onChange={(e) => setRepetirTodoMes(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--accent)]"
+                />
+                Repetir todo mês automaticamente
+              </label>
+            </>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
             <Button
-              variant="secondary"
+              variant="ghost"
+              size="sm"
               disabled={salvando}
-              onClick={() => void executarSalvamento(true)}
+              onClick={() => void salvarComoFavorito()}
             >
-              Salvar e novo
+              <Star className="h-3.5 w-3.5" aria-hidden="true" />
+              Favoritar
             </Button>
-            <Button type="submit" disabled={salvando}>
-              {salvando ? 'Salvando...' : 'Salvar'}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                disabled={salvando}
+                onClick={() => void executarSalvamento(true)}
+              >
+                Salvar e novo
+              </Button>
+              <Button type="submit" disabled={salvando}>
+                {salvando ? 'Salvando...' : 'Salvar'}
+              </Button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      )}
     </Modal>
   );
 }
