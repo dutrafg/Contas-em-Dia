@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -7,6 +7,8 @@ import {
   CreditCard,
   Home,
   ListChecks,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   Settings,
@@ -16,6 +18,7 @@ import { useApp, type DestinoNavegacao } from '@/app/useApp';
 import { formatarCompetenciaBR } from '@/domain/finance/date';
 import { useToast } from '@/components/ui/useToast';
 import { usePwaUpdate } from '@/hooks/usePwaUpdate';
+import { lerBarraRecolhida, salvarBarraRecolhida } from '@/services/preferenciaNavegacao';
 
 interface ItemNavegacao {
   id: Exclude<DestinoNavegacao, 'configuracoes'>;
@@ -54,7 +57,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     abrirLancamentoRapido,
     lancamentoRapidoAberto,
   } = useApp();
-  const { avisos } = useToast();
+  const { avisos, notificar } = useToast();
+  const [barraRecolhida, setBarraRecolhida] = useState(() => lerBarraRecolhida());
+  const rotuloBarra = barraRecolhida
+    ? 'Expandir barra lateral'
+    : 'Recolher barra lateral';
+  const IconeBarra = barraRecolhida ? PanelLeftOpen : PanelLeftClose;
+  const alinhamento = barraRecolhida ? 'justify-center' : 'gap-3';
+  const rotuloClasse = barraRecolhida ? 'sr-only' : undefined;
+
+  // A navegação continua disponível mesmo se o navegador bloquear a preferência.
+  function alternarBarra() {
+    const proximo = !barraRecolhida;
+    setBarraRecolhida(proximo);
+    if (!salvarBarraRecolhida(proximo)) {
+      notificar('Preferência visual disponível apenas nesta sessão.', 'info');
+    }
+  }
+
   const { atualizacaoDisponivel, aplicarAtualizacao, dispensarAviso } = usePwaUpdate();
 
   return (
@@ -62,32 +82,58 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Navegação lateral adaptativa para tablets e computadores */}
       <aside
         aria-label="Navegação principal"
-        className="hidden md:flex md:w-[var(--sidebar-width)] md:shrink-0 md:flex-col md:border-r md:border-line-subtle md:bg-surface-primary"
+        className={`hidden md:sticky md:top-0 md:flex md:h-[100dvh] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-line-subtle md:bg-surface-primary ${
+          barraRecolhida
+            ? 'md:w-[var(--sidebar-collapsed-width)]'
+            : 'md:w-[var(--sidebar-width)]'
+        }`}
       >
-        <div className="flex h-[var(--header-height)] items-center gap-3 border-b border-line-subtle px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-control bg-accent text-sm font-semibold text-white">
-            27
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-ink-primary">
-              Contas em Dia
-            </p>
-            <p className="truncate text-xs text-ink-muted">Edição 2027</p>
-          </div>
+        <div
+          className={`flex h-[var(--header-height)] shrink-0 items-center border-b border-line-subtle px-3 ${barraRecolhida ? 'justify-center' : 'gap-2'}`}
+        >
+          {!barraRecolhida && (
+            <>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent text-sm font-semibold text-white">
+                27
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink-primary">
+                  Contas em Dia
+                </p>
+                <p className="truncate text-xs text-ink-muted">Edição 2027</p>
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={alternarBarra}
+            aria-label={rotuloBarra}
+            title={rotuloBarra}
+            aria-expanded={!barraRecolhida}
+            aria-controls="ced-navegacao-lateral"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink-secondary transition-colors hover:bg-surface-secondary hover:text-ink-primary"
+          >
+            <IconeBarra className="h-5 w-5" aria-hidden="true" />
+          </button>
         </div>
 
         <div className="px-3 pt-3">
           <button
             type="button"
             onClick={() => abrirLancamentoRapido('despesa')}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-control bg-accent px-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
+            title={barraRecolhida ? 'Novo lançamento' : undefined}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-control bg-accent px-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Novo lançamento</span>
+            <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span className={rotuloClasse}>Novo lançamento</span>
           </button>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 p-3" aria-label="Seções do aplicativo">
+        <nav
+          id="ced-navegacao-lateral"
+          className="flex flex-1 flex-col gap-1 p-3"
+          aria-label="Seções do aplicativo"
+        >
           {DESTINOS_PRINCIPAIS.map((item) => {
             const Icone = item.icone;
             const ativo = destino === item.id;
@@ -97,14 +143,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => setDestino(item.id)}
                 aria-current={ativo ? 'page' : undefined}
-                className={`flex min-h-[44px] items-center gap-3 rounded-control px-3 text-left text-sm font-medium transition-colors ${
+                title={barraRecolhida ? item.rotulo : undefined}
+                className={`flex min-h-[44px] items-center ${alinhamento} rounded-control px-3 text-left text-sm font-medium transition-colors ${
                   ativo
                     ? 'bg-accent/10 text-accent'
                     : 'text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary'
                 }`}
               >
                 <Icone className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>{item.rotulo}</span>
+                <span className={rotuloClasse}>{item.rotulo}</span>
               </button>
             );
           })}
@@ -115,14 +162,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => setDestino('configuracoes')}
             aria-current={destino === 'configuracoes' ? 'page' : undefined}
-            className={`flex min-h-[44px] w-full items-center gap-3 rounded-control px-3 text-left text-sm font-medium transition-colors ${
+            title={barraRecolhida ? 'Configurações' : undefined}
+            className={`flex min-h-[44px] w-full items-center ${alinhamento} rounded-control px-3 text-left text-sm font-medium transition-colors ${
               destino === 'configuracoes'
                 ? 'bg-accent/10 text-accent'
                 : 'text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary'
             }`}
           >
             <Settings className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>Configurações</span>
+            <span className={rotuloClasse}>Configurações</span>
           </button>
         </div>
       </aside>

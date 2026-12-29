@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-rc.9 — R60 (2026-12-28)
+
+- Barra lateral de tablet/desktop recolhida por padrão, ícones acessíveis e expansão opcional com preferência local.
+- Navegação de smartphones e dados financeiros preservados; diagnóstico D28 e teste E2E de alternância.
+
 ## 2.0.0-rc.8 — R59 (2026-12-28)
 
 - Central de lançamento: Despesa, Receita e Investir; Mercado permanece categoria com limite próprio.

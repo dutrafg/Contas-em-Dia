@@ -19,7 +19,7 @@ export default defineConfig({
         'icons/icon-maskable.svg',
       ],
       manifest: {
-        name: 'Contas em Dia 2.0 — Edição 2027 (R59)',
+        name: 'Contas em Dia 2.0 — Edição 2027 (R60)',
         short_name: 'Contas 2027',
         description:
           'Controle financeiro pessoal local-first, responsivo e funcional offline.',

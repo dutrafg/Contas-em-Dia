@@ -39,6 +39,7 @@
 
   /* Layout */
   --sidebar-width: 248px;
+  --sidebar-collapsed-width: 72px;
   --header-height: 60px;
 }
 

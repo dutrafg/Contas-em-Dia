@@ -1,3 +1,4 @@
+import { lerBarraRecolhida, salvarBarraRecolhida } from '@/services/preferenciaNavegacao';
 import { criarFavorito, excluirFavorito } from '@/data/repositories/favoritoRepository';
 import {
   calcularFechamentoMensal,
@@ -1315,6 +1316,48 @@ export async function executarDiagnostico(
                   status: 'PASS',
                   observado: `Esquema IndexedDB v${iso.verno} íntegro com 0 duplicidades suspeitas.`,
                   evidencia: `schema=v${iso.verno}, suspeitas=0`,
+                };
+              }
+            )
+          );
+          itens.push(
+            await executarTeste(
+              'D28',
+              'Preferência local da barra lateral (R60)',
+              'Recolhida por padrão, alternância persistente e fallback seguro',
+              async () => {
+                const memoria = new Map<string, string>();
+                const storage = {
+                  getItem: (chave: string) => memoria.get(chave) ?? null,
+                  setItem: (chave: string, valor: string) => {
+                    memoria.set(chave, valor);
+                  },
+                };
+                const bloqueado = {
+                  getItem: () => {
+                    throw new Error('Bloqueado');
+                  },
+                  setItem: () => {
+                    throw new Error('Bloqueado');
+                  },
+                };
+                if (
+                  !lerBarraRecolhida(storage) ||
+                  !salvarBarraRecolhida(false, storage) ||
+                  lerBarraRecolhida(storage) ||
+                  !salvarBarraRecolhida(true, storage) ||
+                  !lerBarraRecolhida(storage) ||
+                  !lerBarraRecolhida(bloqueado) ||
+                  salvarBarraRecolhida(false, bloqueado)
+                ) {
+                  throw new Error(
+                    'Preferência visual não preservada ou fallback inválido.'
+                  );
+                }
+                return {
+                  observado: 'Recolhida → expandida → recolhida; bloqueio tratado.',
+                  evidencia:
+                    'Armazenamento isolado; interface validada separadamente por E2E.',
                 };
               }
             )
