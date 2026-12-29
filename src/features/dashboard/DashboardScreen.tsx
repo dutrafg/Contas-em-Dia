@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   CreditCard,
   PiggyBank,
-  Plus,
   ShieldCheck,
   ShoppingCart,
   Wallet,
@@ -39,7 +38,13 @@ import { confirmarRecebimentoReceita } from '@/data/repositories/receitaReposito
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 export function DashboardScreen() {
-  const { competencia, irParaCompetenciaInicial, configuracao, setDestino, abrirLancamentoRapido } = useApp();
+  const {
+    competencia,
+    irParaCompetenciaInicial,
+    configuracao,
+    setDestino,
+    abrirLancamentoRapido,
+  } = useApp();
   const { notificar } = useToast();
   const dados = useDadosFinanceiros();
 
@@ -241,17 +246,11 @@ export function DashboardScreen() {
           .
         </p>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {competencia !== COMPETENCIA_INICIAL_2027 && (
-            <Button size="sm" variant="secondary" onClick={irParaCompetenciaInicial}>
-              Voltar para Jan/2027
-            </Button>
-          )}
-          <Button onClick={() => abrirLancamentoRapido('despesa')}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Novo lançamento
+        {competencia !== COMPETENCIA_INICIAL_2027 && (
+          <Button size="sm" variant="secondary" onClick={irParaCompetenciaInicial}>
+            Voltar para Jan/2027
           </Button>
-        </div>
+        )}
       </div>
 
       {/* Alertas relevantes */}
@@ -295,11 +294,7 @@ export function DashboardScreen() {
             >
               2. Registrar gasto
             </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setDestino('registros')}
-            >
+            <Button size="sm" variant="secondary" onClick={() => setDestino('registros')}>
               3. Definir limite de mercado
             </Button>
           </div>
@@ -412,7 +407,9 @@ export function DashboardScreen() {
           />
           {resumo.avaliacaoCartoes.limiteCentavos === 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs text-ink-muted">Defina um teto mensal para seus cartões.</span>
+              <span className="text-xs text-ink-muted">
+                Defina um teto mensal para seus cartões.
+              </span>
               <Button size="sm" variant="ghost" onClick={() => setDestino('cartoes')}>
                 Definir limite
               </Button>
@@ -424,7 +421,9 @@ export function DashboardScreen() {
                 ? `Restam ${formatarMoedaBRL(resumo.avaliacaoCartoes.restanteCentavos)} (${resumo.avaliacaoCartoes.percentual}%)`
                 : `Excedido em ${formatarMoedaBRL(Math.abs(resumo.avaliacaoCartoes.restanteCentavos))} (${resumo.avaliacaoCartoes.percentual}%)`}
               {' · '}
-              {resumo.usandoTetoGlobalCartoes ? 'Teto global do mês' : 'Soma dos limites pessoais'}
+              {resumo.usandoTetoGlobalCartoes
+                ? 'Teto global do mês'
+                : 'Soma dos limites pessoais'}
             </p>
           )}
         </Card>
@@ -463,17 +462,14 @@ export function DashboardScreen() {
         >
           <Card className="h-full transition-colors hover:border-line-strong">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-ink-secondary">
-                Gastos pagos
-              </span>
+              <span className="text-xs font-medium text-ink-secondary">Gastos pagos</span>
               <ArrowUpRight className="h-4 w-4 text-semantic-danger" aria-hidden="true" />
             </div>
             <p className="tabular-money mt-2 text-lg sm:text-2xl font-semibold text-ink-primary">
               {formatarMoedaBRL(resumo.despesasRealizadasCentavos)}
             </p>
             <p className="mt-1 text-xs text-ink-muted">
-              A pagar:{' '}
-              {formatarMoedaBRL(resumo.compromissosPendentesCentavos)}
+              A pagar: {formatarMoedaBRL(resumo.compromissosPendentesCentavos)}
             </p>
           </Card>
         </button>
@@ -591,7 +587,9 @@ export function DashboardScreen() {
                           notificar('Pagamento confirmado.', 'success');
                         } catch (err: unknown) {
                           notificar(
-                            err instanceof Error ? err.message : 'Erro ao confirmar pagamento.',
+                            err instanceof Error
+                              ? err.message
+                              : 'Erro ao confirmar pagamento.',
                             'error'
                           );
                         }
@@ -615,7 +613,9 @@ export function DashboardScreen() {
                           notificar('Recebimento confirmado.', 'success');
                         } catch (err: unknown) {
                           notificar(
-                            err instanceof Error ? err.message : 'Erro ao confirmar recebimento.',
+                            err instanceof Error
+                              ? err.message
+                              : 'Erro ao confirmar recebimento.',
                             'error'
                           );
                         }

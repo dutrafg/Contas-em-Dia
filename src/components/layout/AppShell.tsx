@@ -117,18 +117,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <div className="px-3 pt-3">
-          <button
-            type="button"
-            onClick={() => abrirLancamentoRapido('despesa')}
-            title={barraRecolhida ? 'Novo lançamento' : undefined}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-control bg-accent px-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover"
-          >
-            <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span className={rotuloClasse}>Novo lançamento</span>
-          </button>
-        </div>
-
         <nav
           id="ced-navegacao-lateral"
           className="flex flex-1 flex-col gap-1 p-3"
@@ -222,6 +210,18 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </button>
                 </div>
               )}
+
+              {/* Ação global única em telas maiores; smartphones usam o botão flutuante. */}
+              <button
+                type="button"
+                onClick={() => abrirLancamentoRapido('despesa')}
+                aria-label="Novo lançamento"
+                title="Novo lançamento"
+                className="hidden min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-control bg-accent px-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover md:flex"
+              >
+                <Plus className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="hidden lg:inline">Novo lançamento</span>
+              </button>
 
               <button
                 type="button"

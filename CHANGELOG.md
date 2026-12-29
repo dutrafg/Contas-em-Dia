@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-rc.10 — R61 (2026-12-28)
+
+- Novo lançamento global no cabeçalho de tablet/desktop, sem botão duplicado na lateral ou no painel inicial.
+- Botão flutuante móvel e ações específicas das telas preservados; E2E verifica unicidade e abertura do formulário.
+
 ## 2.0.0-rc.9 — R60 (2026-12-28)
 
 - Barra lateral de tablet/desktop recolhida por padrão, ícones acessíveis e expansão opcional com preferência local.

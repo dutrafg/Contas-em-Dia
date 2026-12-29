@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // Inspeção independente: banco separado e SW desativado; não substitui a PWA.
-const destino = resolve(process.argv[2] ?? 'Contas-em-Dia-R60-INDEPENDENTE.html');
+const destino = resolve(process.argv[2] ?? 'Contas-em-Dia-R61-INDEPENDENTE.html');
 const pasta = await mkdtemp(join(tmpdir(), 'ced-inspecao-'));
 try {
   await build({
@@ -19,7 +19,7 @@ try {
         resolveId(id) { if (id === 'virtual:pwa-register') return '\0inspecao-pwa'; },
         load(id) { if (id === '\0inspecao-pwa') return 'export const registerSW = () => async () => {};'; },
         transform(code, id) {
-          if (id.endsWith('/data/database/schema.ts')) return code.replace("'ContasEmDia2027DB'", "'ContasEmDia2027InspecaoR60DB'");
+          if (id.endsWith('/data/database/schema.ts')) return code.replace("'ContasEmDia2027DB'", "'ContasEmDia2027InspecaoR61DB'");
         },
       },
     ],
@@ -34,7 +34,7 @@ try {
     .replace(/<script\b[^>]*src="[^"]+"[^>]*><\/script>/, () => '<script type="module">' + js.replace(/<\/script/gi, '<\\/script') + '</script>')
     .replace(/<link\b[^>]*rel="stylesheet"[^>]*>/, () => '<style>' + css + '</style>')
     .replaceAll('/icons/icon-192.svg', 'data:image/svg+xml;base64,' + icon)
-    .replace('<title>Contas em Dia 2.0 — Edição 2027</title>', '<title>Contas em Dia — Inspeção R60 (banco isolado)</title>');
+    .replace('<title>Contas em Dia 2.0 — Edição 2027</title>', '<title>Contas em Dia — Inspeção R61 (banco isolado)</title>');
   await writeFile(destino, html);
   console.log(destino);
 } finally { await rm(pasta, { recursive: true, force: true }); }

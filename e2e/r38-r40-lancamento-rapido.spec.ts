@@ -8,7 +8,10 @@ test.describe('R38–R40 — Central de lançamento rápido, despesas simplifica
     await montarAppDist(page);
 
     const inicioMs = Date.now();
-    await page.locator('main').getByRole('button', { name: 'Novo lançamento' }).click();
+    await page
+      .locator('header')
+      .getByRole('button', { name: 'Novo lançamento', exact: true })
+      .click();
 
     const dialog = page.getByRole('dialog', { name: 'Novo lançamento' });
     await expect(dialog).toBeVisible();
@@ -37,7 +40,10 @@ test.describe('R38–R40 — Central de lançamento rápido, despesas simplifica
     page,
   }) => {
     await montarAppDist(page);
-    await page.locator('main').getByRole('button', { name: 'Novo lançamento' }).click();
+    await page
+      .locator('header')
+      .getByRole('button', { name: 'Novo lançamento', exact: true })
+      .click();
     const dialog = page.getByRole('dialog', { name: 'Novo lançamento' });
 
     // Salvar e novo na categoria Mercado

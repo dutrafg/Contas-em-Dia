@@ -3,8 +3,8 @@ import type { Categoria, ConfiguracaoSistema } from '@/domain/types/finance';
 import { categoriaSchema, configuracaoSistemaSchema } from '@/domain/validation/schemas';
 import { VERSAO_ESQUEMA_ATUAL, type ContasDatabase, db } from '@/data/database/schema';
 
-export const VERSAO_APLICATIVO = '2.0.0-rc.9';
-export const REVISAO_ATUAL = 'R60';
+export const VERSAO_APLICATIVO = '2.0.0-rc.10';
+export const REVISAO_ATUAL = 'R61';
 
 /**
  * Categorias iniciais conforme Seção 13 do protocolo mestre.

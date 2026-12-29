@@ -27,7 +27,13 @@ test('R60: barra lateral compacta, acessível e persistente; smartphone intacto'
   await recolher.click();
   await page.reload();
   await expect(expandir).toBeVisible();
-  await lateral.getByRole('button', { name: 'Novo lançamento', exact: true }).click();
+  await expect(
+    lateral.getByRole('button', { name: 'Novo lançamento', exact: true })
+  ).toHaveCount(0);
+  await page
+    .locator('header')
+    .getByRole('button', { name: 'Novo lançamento', exact: true })
+    .click();
   const dialog = page.getByRole('dialog', { name: 'Novo lançamento' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Fechar janela' }).click();

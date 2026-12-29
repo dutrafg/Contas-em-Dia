@@ -44,7 +44,10 @@ test.describe('R50 — Homologação UX móvel, favoritos, busca global, fechame
     await montarAppDist(page);
 
     // 1. Criar favorito na Central de Lançamento Rápido
-    await page.locator('main').getByRole('button', { name: 'Novo lançamento' }).click();
+    await page
+      .locator('header')
+      .getByRole('button', { name: 'Novo lançamento', exact: true })
+      .click();
     const dialog = page.getByRole('dialog', { name: 'Novo lançamento' });
     await dialog.getByLabel('Valor').pressSequentially('18,50');
     await dialog.getByLabel(/Descrição/).pressSequentially('Café da manhã');
@@ -59,7 +62,10 @@ test.describe('R50 — Homologação UX móvel, favoritos, busca global, fechame
     await expect(dialog).toBeHidden();
 
     // Reabrir e tocar no favorito -> deve apenas pré-preencher (não salvar automaticamente)
-    await page.locator('main').getByRole('button', { name: 'Novo lançamento' }).click();
+    await page
+      .locator('header')
+      .getByRole('button', { name: 'Novo lançamento', exact: true })
+      .click();
     await dialog.getByRole('button', { name: /^Café da manhã/ }).click();
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Valor')).toHaveValue('18,50');

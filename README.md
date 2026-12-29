@@ -1,8 +1,8 @@
 # Contas em Dia 2.0 — Edição 2027
 
-**2.0.0-rc.9 · R60 — candidata para homologação física.**
+**2.0.0-rc.10 · R61 — candidata para homologação física.**
 
-Aplicativo local-first de finanças pessoais. Base R59, com barra lateral recolhível e preferência visual local. Homologação física pendente.
+Aplicativo local-first de finanças pessoais. Base R60, com ação global de lançamento no cabeçalho e sem duplicidade. Homologação física pendente.
 
 ## Executar
 
@@ -21,7 +21,7 @@ React / TypeScript / Vite / Tailwind / CSS Variables; Dexie + IndexedDB; Zod; Re
 
 ## Continuidade
 
-Preservar o banco IndexedDB v3, UUIDs e backup. A R60 mantém o mesmo esquema da R55 e compatibilidade histórica. Não publicar sem aprovação.
+Preservar o banco IndexedDB v3, UUIDs e backup. A R61 mantém o mesmo esquema da R55 e compatibilidade histórica. Não publicar sem aprovação.
 
 ## Recuperação da versão 1.6.8
 
