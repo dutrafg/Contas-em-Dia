@@ -1,3 +1,4 @@
+import { sugerirLancamento } from '@/app/contextoLancamento';
 import { lerBarraRecolhida, salvarBarraRecolhida } from '@/services/preferenciaNavegacao';
 import { criarFavorito, excluirFavorito } from '@/data/repositories/favoritoRepository';
 import {
@@ -1358,6 +1359,32 @@ export async function executarDiagnostico(
                   observado: 'Recolhida → expandida → recolhida; bloqueio tratado.',
                   evidencia:
                     'Armazenamento isolado; interface validada separadamente por E2E.',
+                };
+              }
+            )
+          );
+          itens.push(
+            await executarTeste(
+              'D29',
+              'Abertura contextual da central única (R62)',
+              'Modo e preenchimento corretos para cada seção',
+              async () => {
+                if (
+                  sugerirLancamento('registros', 'receitas').modo !== 'receita' ||
+                  sugerirLancamento('registros', 'mercado').categoriaId !==
+                    CATEGORIA_MERCADO_ID ||
+                  sugerirLancamento('cartoes', 'despesas').formaPagamento !== 'credito' ||
+                  sugerirLancamento('investimentos', 'despesas').modo !== 'investir' ||
+                  sugerirLancamento('inicio', 'receitas').modo !== 'despesa' ||
+                  sugerirLancamento('registros', 'despesas').modo !== 'despesa'
+                ) {
+                  throw new Error('Contexto de lançamento incorreto.');
+                }
+                return {
+                  observado:
+                    'Despesa, receita, mercado, cartão e investimento selecionados corretamente.',
+                  evidencia:
+                    'Mesmo seletor de contexto utilizado pelo botão global; jornadas reais em E2E.',
                 };
               }
             )

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-rc.11 — R62 (2026-12-28)
+
+- Uma central para receitas, despesas, compras parceladas e aportes, sem atalhos duplicados.
+- Abertura contextual por tela e aba; prévia de parcelas preservada e edição de registros mantida.
+- Remoção de formulários de criação redundantes, diagnóstico D29 e testes reais de navegação.
+
 ## 2.0.0-rc.10 — R61 (2026-12-28)
 
 - Novo lançamento global no cabeçalho de tablet/desktop, sem botão duplicado na lateral ou no painel inicial.

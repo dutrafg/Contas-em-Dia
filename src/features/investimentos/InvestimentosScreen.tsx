@@ -34,7 +34,6 @@ import {
 } from '@/domain/finance/money';
 import { resumirReceitasCompetencia } from '@/domain/finance/receitas';
 import type { Emergencia } from '@/domain/types/finance';
-import { FormularioAporte } from '@/features/investimentos/FormularioAporte';
 import { EmergenciaTab } from '@/features/investimentos/EmergenciaTab';
 import { ReservasTab } from '@/features/investimentos/ReservasTab';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
@@ -48,7 +47,6 @@ export function InvestimentosScreen() {
 
   const [aba, setAba] = useState<AbaInvestimentos>('cdb');
   const [modalCdb, setModalCdb] = useState(false);
-  const [modalAporte, setModalAporte] = useState(false);
   const [modalResgate, setModalResgate] = useState(false);
   const [modalConciliar, setModalConciliar] = useState<string | null>(null);
   const [modalEmergencia, setModalEmergencia] = useState(false);
@@ -155,10 +153,6 @@ export function InvestimentosScreen() {
     setCdbData(dataPadraoCompetencia(competencia));
     setCdbLiquidez('diaria');
     setModalCdb(true);
-  }
-
-  function abrirModalAporte() {
-    setModalAporte(true);
   }
 
   function abrirModalResgate() {
@@ -367,10 +361,6 @@ export function InvestimentosScreen() {
               </Button>
               {dados.investimentos.length > 0 && (
                 <>
-                  <Button onClick={abrirModalAporte}>
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    Aportar
-                  </Button>
                   <Button variant="secondary" onClick={abrirModalResgate}>
                     Resgatar
                   </Button>
@@ -654,18 +644,6 @@ export function InvestimentosScreen() {
             <Button type="submit">Salvar CDB</Button>
           </div>
         </form>
-      </Modal>
-
-      <Modal
-        aberto={modalAporte}
-        titulo="Registrar aporte"
-        onFechar={() => setModalAporte(false)}
-      >
-        <FormularioAporte
-          investimentos={dados.investimentos}
-          onConcluido={() => setModalAporte(false)}
-          onCancelar={() => setModalAporte(false)}
-        />
       </Modal>
 
       <Modal

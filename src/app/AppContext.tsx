@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   AppContext,
+  type AbaRegistros,
   type DestinoNavegacao,
   type ModoLancamentoRapido,
   type PrefillLancamentoRapido,
@@ -14,7 +15,11 @@ import {
   limparFalhasRecorrencia,
   registrarFalhaRecorrencia,
 } from '@/data/repositories/recorrenciaRepository';
-import { COMPETENCIA_INICIAL_2027, deslocarCompetencia, hojeCivil } from '@/domain/finance/date';
+import {
+  COMPETENCIA_INICIAL_2027,
+  deslocarCompetencia,
+  hojeCivil,
+} from '@/domain/finance/date';
 import type {
   CompetenciaMensal,
   ConfiguracaoSistema,
@@ -35,6 +40,7 @@ function aplicarTemaNoDocumento(tema: TemaPreferido): void {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [destino, setDestino] = useState<DestinoNavegacao>('inicio');
+  const [abaRegistros, setAbaRegistros] = useState<AbaRegistros>('despesas');
   const [competencia, setCompetencia] = useState<CompetenciaMensal>(() => {
     const atual = hojeCivil().slice(0, 7);
     return atual > COMPETENCIA_INICIAL_2027 ? atual : COMPETENCIA_INICIAL_2027;
@@ -175,6 +181,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       value={{
         destino,
         setDestino,
+        abaRegistros,
+        setAbaRegistros,
         competencia,
         podeVoltarMes,
         avancarMes,

@@ -14,17 +14,15 @@ interface Props {
   visivel?: boolean;
   onConcluido: () => void;
   onCadastrarCdb?: () => void;
-  onCancelar?: () => void;
   onAlteracao?: (alterado: boolean) => void;
 }
 
-/** Usa o mesmo registro de aportes na central e na tela de investimentos. */
+/** Registra aportes pela central de lançamentos. */
 export function FormularioAporte({
   investimentos,
   visivel = true,
   onConcluido,
   onCadastrarCdb,
-  onCancelar,
   onAlteracao,
 }: Props) {
   const { competencia, configuracao } = useApp();
@@ -124,11 +122,6 @@ export function FormularioAporte({
         <option value="extra">Aporte extra</option>
       </Select>
       <div className="flex justify-end gap-2 border-t border-line-subtle pt-3">
-        {onCancelar && (
-          <Button variant="secondary" disabled={salvando} onClick={onCancelar}>
-            Cancelar
-          </Button>
-        )}
         <Button type="submit" disabled={salvando}>
           {salvando ? 'Salvando...' : 'Confirmar aporte'}
         </Button>

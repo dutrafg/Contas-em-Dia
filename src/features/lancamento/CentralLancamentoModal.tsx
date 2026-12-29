@@ -30,6 +30,7 @@ import {
   hojeCivil,
   referenciaCompetencia,
 } from '@/domain/finance/date';
+import { gerarPlanoParcelas } from '@/domain/finance/cartoes';
 import { simularImpactoLimite } from '@/domain/finance/limites';
 import { CATEGORIA_MERCADO_ID, separarMercadoMes } from '@/domain/finance/mercado';
 import {
@@ -279,6 +280,39 @@ export function CentralLancamentoModal() {
     gastoMercadoPrevisto,
     data,
     referenciaMercado,
+  ]);
+
+  // Preserva a prévia de faturas do formulário antigo no lançamento centralizado.
+  const previaParcelas = useMemo(() => {
+    if (
+      modo !== 'despesa' ||
+      formaPagamento !== 'credito' ||
+      situacaoDespesa !== 'realizada'
+    )
+      return [];
+    const cartao = cartoesAtivos.find((c) => c.id === cartaoId);
+    if (!cartao) return [];
+    try {
+      const centavos = reaisParaCentavos(valor);
+      const qtd = Math.min(
+        MAX_PARCELAS_CARTAO,
+        Math.max(1, Number.parseInt(parcelas, 10) || 1)
+      );
+      return centavos > 0
+        ? gerarPlanoParcelas(centavos, qtd, data, cartao.diaFechamento)
+        : [];
+    } catch {
+      return [];
+    }
+  }, [
+    modo,
+    formaPagamento,
+    situacaoDespesa,
+    cartoesAtivos,
+    cartaoId,
+    valor,
+    parcelas,
+    data,
   ]);
 
   // Prévia de reserva obrigatória da receita (R40)
@@ -767,6 +801,29 @@ export function CentralLancamentoModal() {
                       ser confirmada como paga.
                     </p>
                   )}
+                </div>
+              )}
+
+              {previaParcelas.length > 0 && (
+                <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 text-xs">
+                  <p className="font-medium text-ink-primary">
+                    Impacto estimado nas próximas faturas ({previaParcelas.length}x):
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {previaParcelas.slice(0, 6).map((p) => (
+                      <span
+                        key={p.numeroParcela}
+                        className="tabular-money rounded-pill bg-surface-secondary px-2 py-0.5 text-ink-primary"
+                      >
+                        {p.competencia}: {formatarMoedaBRL(p.valorCentavos)}
+                      </span>
+                    ))}
+                    {previaParcelas.length > 6 && (
+                      <span className="text-ink-muted">
+                        +{previaParcelas.length - 6} parcelas
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
 

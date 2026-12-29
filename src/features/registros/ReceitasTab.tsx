@@ -18,7 +18,6 @@ interface ResumoReceitasView {
 interface ReceitasTabProps {
   receitasMes: Receita[];
   resumoReceitas: ResumoReceitasView;
-  onNovaReceita: () => void;
   onConfirmarRecebimento: (receita: Receita) => Promise<void>;
   onExcluirReceita: (receita: Receita) => Promise<void>;
 }
@@ -26,7 +25,6 @@ interface ReceitasTabProps {
 export function ReceitasTab({
   receitasMes,
   resumoReceitas,
-  onNovaReceita,
   onConfirmarRecebimento,
   onExcluirReceita,
 }: ReceitasTabProps) {
@@ -66,12 +64,7 @@ export function ReceitasTab({
         <EmptyState
           icone={<Plus className="h-6 w-6" aria-hidden="true" />}
           titulo="Nenhuma receita nesta competência"
-          descricao={`Cadastre seu salário principal e recebimentos como personal trainer. As reservas de ${pctSalario}% e ${pctPersonal}% são calculadas automaticamente ao confirmar o recebimento.`}
-          acao={
-            <Button onClick={onNovaReceita}>
-              Cadastrar primeira receita
-            </Button>
-          }
+          descricao={`Use Novo lançamento (+) para registrar salário e recebimentos de personal. As reservas de ${pctSalario}% e ${pctPersonal}% são calculadas automaticamente ao confirmar o recebimento.`}
         />
       ) : (
         <Card className="divide-y divide-line-subtle p-0">
@@ -95,8 +88,8 @@ export function ReceitasTab({
                   </Badge>
                 </div>
                 <p className="mt-1 text-xs text-ink-muted">
-                  Data: {formatarDataBR(rec.dataRecebimento ?? rec.dataPrevista)} · Reserva
-                  ({rec.percentualReservaAplicado}%):{' '}
+                  Data: {formatarDataBR(rec.dataRecebimento ?? rec.dataPrevista)} ·
+                  Reserva ({rec.percentualReservaAplicado}%):{' '}
                   <strong className="tabular-money text-ink-primary">
                     {formatarMoedaBRL(rec.valorReservadoCentavos)}
                   </strong>

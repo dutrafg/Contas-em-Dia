@@ -38,13 +38,7 @@ import { confirmarRecebimentoReceita } from '@/data/repositories/receitaReposito
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 export function DashboardScreen() {
-  const {
-    competencia,
-    irParaCompetenciaInicial,
-    configuracao,
-    setDestino,
-    abrirLancamentoRapido,
-  } = useApp();
+  const { competencia, irParaCompetenciaInicial, configuracao, setDestino } = useApp();
   const { notificar } = useToast();
   const dados = useDadosFinanceiros();
 
@@ -270,32 +264,19 @@ export function DashboardScreen() {
         </Card>
       )}
 
-      {/* Estado vazio guiado em 3 passos (R42) */}
+      {/* Orientação inicial sem atalhos redundantes. */}
       {dados.despesas.length === 0 && dados.receitas.length === 0 && (
         <Card className="border-accent/25 bg-accent/5">
           <h2 className="text-sm font-semibold text-ink-primary">
-            Comece seu controle de 2027 em 3 passos simples
+            Comece seu controle de 2027
           </h2>
           <p className="mt-1 text-xs text-ink-secondary">
-            Tudo fica salvo no seu dispositivo e funciona offline.
+            Use Novo lançamento (+) para registrar receitas e gastos. Tudo fica salvo no
+            dispositivo e funciona offline.
           </p>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => abrirLancamentoRapido('receita')}
-            >
-              1. Lançar receita
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => abrirLancamentoRapido('despesa')}
-            >
-              2. Registrar gasto
-            </Button>
+          <div className="mt-3">
             <Button size="sm" variant="secondary" onClick={() => setDestino('registros')}>
-              3. Definir limite de mercado
+              Definir limite de mercado
             </Button>
           </div>
         </Card>

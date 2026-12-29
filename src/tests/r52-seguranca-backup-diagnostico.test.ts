@@ -121,12 +121,12 @@ describe('R52: Segurança de backup, proteção de dados e diagnóstico D25–D2
     expect(receitasDest[0]?.valorReservadoCentavos).toBe(10500);
   });
 
-  it('Central de Diagnóstico (auditoria) executa D01–D28 com 0 falhas', async () => {
+  it('Central de Diagnóstico (auditoria) executa D01–D29 com 0 falhas', async () => {
     const rel = await executarDiagnostico('auditoria');
-    expect(rel.resumo.total).toBe(28);
+    expect(rel.resumo.total).toBe(29);
     expect(rel.resumo.fail).toBe(0);
     expect(rel.resumo.warn).toBe(0);
     expect(rel.resumo.blocked).toBe(0);
-    expect(rel.resumo.pass).toBe(28);
+    expect(rel.resumo.pass).toBe(29);
   });
 });

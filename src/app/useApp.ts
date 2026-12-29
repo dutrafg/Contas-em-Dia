@@ -9,6 +9,8 @@ import type {
 export type DestinoNavegacao =
   'inicio' | 'registros' | 'cartoes' | 'investimentos' | 'estatistica' | 'configuracoes';
 
+export type AbaRegistros = 'despesas' | 'receitas' | 'mercado';
+
 export type ModoLancamentoRapido = 'despesa' | 'receita' | 'investir';
 
 export interface PrefillLancamentoRapido {
@@ -22,6 +24,8 @@ export interface PrefillLancamentoRapido {
 
 interface AppContextValue {
   destino: DestinoNavegacao;
+  abaRegistros: AbaRegistros;
+  setAbaRegistros: (aba: AbaRegistros) => void;
   setDestino: (destino: DestinoNavegacao) => void;
   competencia: CompetenciaMensal;
   podeVoltarMes: boolean;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Copy, Pencil, Search, Trash2 } from 'lucide-react';
 import { useApp } from '@/app/useApp';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -11,10 +11,8 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/useToast';
-import { registrarCompraCartao } from '@/data/repositories/cartaoRepository';
 import {
   atualizarDespesa,
-  criarDespesa,
   definirOrcamentoMensal,
   duplicarDespesa,
   excluirDespesa,
@@ -22,7 +20,6 @@ import {
 } from '@/data/repositories/despesaRepository';
 import {
   confirmarRecebimentoReceita,
-  criarReceita,
   excluirReceita,
 } from '@/data/repositories/receitaRepository';
 import {
@@ -43,17 +40,13 @@ import type {
   Despesa,
   Receita,
   FormaPagamento,
-  OrigemReceita,
   SituacaoDespesa,
-  SituacaoReceita,
   TipoDespesa,
 } from '@/domain/types/finance';
 import { MercadoTab } from '@/features/registros/MercadoTab';
 import { RecorrenciasPanel } from './RecorrenciasPanel';
 import { ReceitasTab } from '@/features/registros/ReceitasTab';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
-
-type AbaRegistros = 'despesas' | 'receitas' | 'mercado';
 
 const FORMAS_PAGAMENTO: Array<{ id: FormaPagamento; rotulo: string }> = [
   { id: 'pix', rotulo: 'Pix' },
@@ -65,11 +58,10 @@ const FORMAS_PAGAMENTO: Array<{ id: FormaPagamento; rotulo: string }> = [
 ];
 
 export function RegistrosScreen() {
-  const { competencia, configuracao } = useApp();
+  const { competencia, abaRegistros: aba, setAbaRegistros: setAba } = useApp();
   const { notificar } = useToast();
   const dados = useDadosFinanceiros();
 
-  const [aba, setAba] = useState<AbaRegistros>('despesas');
   const [busca, setBusca] = useState('');
   const [buscarTodosMeses, setBuscarTodosMeses] = useState(false);
   const [filtroCategoria, setFiltroCategoria] = useState('todas');
@@ -82,7 +74,6 @@ export function RegistrosScreen() {
   // Modais
   const [modalDespesa, setModalDespesa] = useState(false);
   const [despesaEditando, setDespesaEditando] = useState<Despesa | null>(null);
-  const [modalReceita, setModalReceita] = useState(false);
   const [receitaParaExcluir, setReceitaParaExcluir] = useState<Receita | null>(null);
 
   // Formulário Despesa
@@ -96,13 +87,6 @@ export function RegistrosScreen() {
   const [despEstab, setDespEstab] = useState('');
   const [despTipo, setDespTipo] = useState<TipoDespesa>('variavel');
   const [despSituacao, setDespSituacao] = useState<SituacaoDespesa>('realizada');
-
-  // Formulário Receita
-  const [recDesc, setRecDesc] = useState('');
-  const [recOrigem, setRecOrigem] = useState<OrigemReceita>('salario');
-  const [recValor, setRecValor] = useState('');
-  const [recData, setRecData] = useState(() => dataPadraoCompetencia(competencia));
-  const [recSituacao, setRecSituacao] = useState<SituacaoReceita>('recebida');
 
   // Limite de Mercado
   const [limiteMercadoInput, setLimiteMercadoInput] = useState('');
@@ -261,11 +245,6 @@ export function RegistrosScreen() {
     setDespSituacao('realizada');
   }
 
-  function abrirNovaDespesa(categoriaPadrao?: string) {
-    resetarFormularioDespesa(categoriaPadrao);
-    setModalDespesa(true);
-  }
-
   function abrirEditarDespesa(desp: Despesa) {
     setDespesaEditando(desp);
     setDespDesc(desp.descricao);
@@ -286,28 +265,9 @@ export function RegistrosScreen() {
     resetarFormularioDespesa();
   }
 
-  function resetarFormularioReceita() {
-    setRecDesc('');
-    setRecOrigem('salario');
-    setRecValor('');
-    setRecData(dataPadraoCompetencia(competencia));
-    setRecSituacao('recebida');
-  }
-
-  function abrirNovaReceita() {
-    resetarFormularioReceita();
-    setModalReceita(true);
-  }
-
-  function fecharModalReceita() {
-    setModalReceita(false);
-    resetarFormularioReceita();
-  }
-
   const despesaAlterada = Boolean(
     despDesc.trim() || despValor.trim() || despEstab.trim()
   );
-  const receitaAlterada = Boolean(recDesc.trim() || recValor.trim());
 
   async function salvarDespesa(e: React.FormEvent) {
     e.preventDefault();
@@ -318,82 +278,28 @@ export function RegistrosScreen() {
         return;
       }
 
-      if (despesaEditando) {
-        await atualizarDespesa(
-          {
-            ...despesaEditando,
-            descricao: despDesc.trim(),
-            valorCentavos,
-            categoriaId: despCategoria,
-            data: despData,
-            formaPagamento: despForma,
-            cartaoId: despForma === 'credito' ? despCartao || undefined : undefined,
-            estabelecimento: despEstab.trim() || undefined,
-            tipo: despTipo,
-            situacao: despSituacao,
-          },
-          undefined,
-          Math.max(1, Number.parseInt(despParcelas, 10) || 1)
-        );
-        setDespesaEditando(null);
-      } else if (despForma === 'credito' && despSituacao === 'realizada' && despCartao) {
-        const qtdParcelas = Math.max(1, Number.parseInt(despParcelas, 10) || 1);
-        await registrarCompraCartao({
-          cartaoId: despCartao,
-          descricao: despDesc,
-          valorTotalCentavos: valorCentavos,
-          quantidadeParcelas: qtdParcelas,
-          dataCompra: despData,
-          categoriaId: despCategoria,
-          estabelecimento: despEstab || undefined,
-        });
-      } else {
-        await criarDespesa({
-          descricao: despDesc,
+      if (!despesaEditando) return;
+      await atualizarDespesa(
+        {
+          ...despesaEditando,
+          descricao: despDesc.trim(),
           valorCentavos,
           categoriaId: despCategoria,
           data: despData,
           formaPagamento: despForma,
           cartaoId: despForma === 'credito' ? despCartao || undefined : undefined,
-          estabelecimento: despEstab || undefined,
+          estabelecimento: despEstab.trim() || undefined,
           tipo: despTipo,
           situacao: despSituacao,
-        });
-      }
-
-      const eraEdicao = Boolean(despesaEditando);
-      fecharModalDespesa();
-      notificar(
-        eraEdicao ? 'Despesa atualizada com sucesso.' : 'Despesa registrada com sucesso.',
-        'success'
+        },
+        undefined,
+        Math.max(1, Number.parseInt(despParcelas, 10) || 1)
       );
+
+      fecharModalDespesa();
+      notificar('Despesa atualizada com sucesso.', 'success');
     } catch (err: unknown) {
       notificar(err instanceof Error ? err.message : 'Erro ao salvar despesa.', 'error');
-    }
-  }
-
-  async function salvarReceitaForm(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      const valorCentavos = reaisParaCentavos(recValor);
-      if (!recDesc.trim() || valorCentavos <= 0) {
-        notificar('Informe descrição e valor válido.', 'error');
-        return;
-      }
-
-      await criarReceita({
-        descricao: recDesc,
-        origem: recOrigem,
-        valorCentavos,
-        dataPrevista: recData,
-        dataRecebimento: recSituacao === 'recebida' ? recData : undefined,
-        situacao: recSituacao,
-      });
-
-      fecharModalReceita();
-      notificar('Receita registrada com sucesso.', 'success');
-    } catch (err: unknown) {
-      notificar(err instanceof Error ? err.message : 'Erro ao salvar receita.', 'error');
     }
   }
 
@@ -440,26 +346,6 @@ export function RegistrosScreen() {
               {item.rotulo}
             </button>
           ))}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {aba === 'receitas' ? (
-            <>
-              <Button onClick={abrirNovaReceita}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Nova receita
-              </Button>
-            </>
-          ) : (
-            <Button
-              onClick={() =>
-                abrirNovaDespesa(aba === 'mercado' ? CATEGORIA_MERCADO_ID : undefined)
-              }
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Nova despesa
-            </Button>
-          )}
         </div>
       </div>
 
@@ -536,12 +422,7 @@ export function RegistrosScreen() {
             <EmptyState
               icone={<Search className="h-6 w-6" aria-hidden="true" />}
               titulo="Nenhuma despesa nesta competência"
-              descricao="Registre suas compras e contas reais para acompanhar limites, mercado e cartões."
-              acao={
-                <Button onClick={() => abrirNovaDespesa()}>
-                  Registrar primeira despesa
-                </Button>
-              }
+              descricao="Use Novo lançamento (+) para registrar compras e contas."
             />
           ) : (
             <div className="space-y-3">
@@ -683,7 +564,6 @@ export function RegistrosScreen() {
         <ReceitasTab
           receitasMes={receitasMes}
           resumoReceitas={resumoReceitas}
-          onNovaReceita={abrirNovaReceita}
           onConfirmarRecebimento={async (rec) => {
             await confirmarRecebimentoReceita(rec.id, rec.dataPrevista);
             notificar('Recebimento confirmado e reserva calculada.', 'success');
@@ -704,10 +584,10 @@ export function RegistrosScreen() {
         />
       )}
 
-      {/* MODAL NOVA DESPESA */}
+      {/* Edição de despesa existente; novos registros usam a central. */}
       <Modal
         aberto={modalDespesa}
-        titulo={despesaEditando ? 'Editar despesa' : 'Registrar despesa'}
+        titulo="Editar despesa"
         onFechar={fecharModalDespesa}
         temAlteracoesNaoSalvas={despesaAlterada}
       >
@@ -837,71 +717,6 @@ export function RegistrosScreen() {
               Cancelar
             </Button>
             <Button type="submit">Salvar</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* MODAL NOVA RECEITA */}
-      <Modal
-        aberto={modalReceita}
-        titulo="Cadastrar receita"
-        onFechar={fecharModalReceita}
-        temAlteracoesNaoSalvas={receitaAlterada}
-      >
-        <form onSubmit={salvarReceitaForm} className="space-y-3">
-          <Input
-            label="Descrição"
-            required
-            data-autofocus
-            value={recDesc}
-            onChange={(e) => setRecDesc(e.target.value)}
-            placeholder="Ex.: Salário mensal ou Aulas de personal"
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <Select
-              label="Origem"
-              value={recOrigem}
-              onChange={(e) => setRecOrigem(e.target.value as OrigemReceita)}
-            >
-              <option value="salario">
-                Salário principal ({configuracao?.percentualReservaSalario ?? 10}%)
-              </option>
-              <option value="personal">
-                Personal trainer ({configuracao?.percentualReservaPersonal ?? 30}%)
-              </option>
-              <option value="outra">Outra receita eventual</option>
-            </Select>
-            <Select
-              label="Situação"
-              value={recSituacao}
-              onChange={(e) => setRecSituacao(e.target.value as SituacaoReceita)}
-            >
-              <option value="recebida">Recebida</option>
-              <option value="prevista">Prevista</option>
-            </Select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <CampoDinheiro
-              label="Valor (R$)"
-              required
-              value={recValor}
-              onChange={setRecValor}
-            />
-            <Input
-              label="Data"
-              type="date"
-              required
-              value={recData}
-              onChange={(e) => setRecData(e.target.value)}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={fecharModalReceita}>
-              Cancelar
-            </Button>
-            <Button type="submit">Salvar receita</Button>
           </div>
         </form>
       </Modal>

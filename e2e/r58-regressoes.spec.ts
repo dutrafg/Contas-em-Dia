@@ -22,14 +22,16 @@ test('D02: previsão no crédito é editada e confirmada como compra única', as
     .locator('aside')
     .getByRole('button', { name: 'Registros', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Nova despesa', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo lançamento', exact: true }).click();
   d = page.getByRole('dialog');
-  await d.getByLabel('Descrição').fill('Compra prevista R58');
+  await d.getByLabel('Descrição (opcional)').fill('Compra prevista R58');
   await d.getByLabel(/Valor/).fill('120,00');
-  await d.getByLabel(/Categoria/).selectOption('cat-mercado');
-  await d.getByLabel(/Data/).fill('2027-01-10');
-  await d.getByLabel(/Forma de pagamento/).selectOption('credito');
+  await d.getByLabel('Categoria', { exact: true }).selectOption('cat-mercado');
+  await d.getByRole('button', { name: 'Outra data' }).click();
+  await d.getByLabel('Data', { exact: true }).fill('2027-01-10');
+  await d.getByRole('button', { name: 'Crédito', exact: true }).click();
   await d.getByLabel('Cartão', { exact: true }).selectOption({ label: 'Inter R58' });
+  await d.getByRole('button', { name: /Mais opções/ }).click();
   await d.getByLabel('Situação').selectOption('prevista');
   await d.locator('button[type=submit]').click();
   await expect(d).toHaveCount(0);

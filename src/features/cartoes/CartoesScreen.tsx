@@ -1,6 +1,6 @@
 import { definirOrcamentoMensal } from '@/data/repositories/despesaRepository';
 import { useMemo, useState } from 'react';
-import { CreditCard, Plus, RotateCcw, Wallet } from 'lucide-react';
+import { CreditCard, RotateCcw, Wallet } from 'lucide-react';
 import { useApp } from '@/app/useApp';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -9,26 +9,26 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/useToast';
 import {
   criarCartao,
   estornarCompraCartao,
   pagarFatura,
-  registrarCompraCartao,
 } from '@/data/repositories/cartaoRepository';
 import {
   avaliarCicloESituacaoFatura,
   calcularDatasFatura,
   calcularCompromissosFuturosCartoes,
   calcularResumoCartao,
-  gerarPlanoParcelas,
   valorLiquidoParcela,
 } from '@/domain/finance/cartoes';
-import { dataPadraoCompetencia, formatarCompetenciaBR, formatarDataBR, referenciaCompetencia } from '@/domain/finance/date';
+import {
+  formatarCompetenciaBR,
+  formatarDataBR,
+  referenciaCompetencia,
+} from '@/domain/finance/date';
 import { avaliarLimite } from '@/domain/finance/limites';
-import { CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
-import { formatarMoedaBRL, MAX_PARCELAS_CARTAO, reaisParaCentavos } from '@/domain/finance/money';
+import { formatarMoedaBRL, reaisParaCentavos } from '@/domain/finance/money';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 export function CartoesScreen() {
@@ -38,7 +38,6 @@ export function CartoesScreen() {
 
   const [visao, setVisao] = useState<'competencia' | 'data_compra'>('competencia');
   const [modalCartao, setModalCartao] = useState(false);
-  const [modalCompra, setModalCompra] = useState(false);
 
   // Form cartão
   const [pagamento, setPagamento] = useState<{ id: string; max: number } | null>(null);
@@ -53,15 +52,6 @@ export function CartoesScreen() {
   const [vencimento, setVencimento] = useState('25');
   const [cor, setCor] = useState('#ea580c');
 
-  // Form compra
-  const [cartaoId, setCartaoId] = useState('');
-  const [desc, setDesc] = useState('');
-  const [valor, setValor] = useState('');
-  const [parcelasQtd, setParcelasQtd] = useState('1');
-  const [dataCompra, setDataCompra] = useState(() => dataPadraoCompetencia(competencia));
-  const [categoriaId, setCategoriaId] = useState(CATEGORIA_MERCADO_ID);
-  const [estabelecimento, setEstabelecimento] = useState('');
-
   const cartoesAtivos = useMemo(
     () => dados.cartoes.filter((c) => !c.arquivado),
     [dados.cartoes]
@@ -71,20 +61,6 @@ export function CartoesScreen() {
     () => calcularCompromissosFuturosCartoes(dados.parcelasCartao, competencia, 6),
     [dados.parcelasCartao, competencia]
   );
-
-  // Prévia de parcelas antes da confirmação (Seção 15)
-  const previaParcelas = useMemo(() => {
-    const card = cartoesAtivos.find((c) => c.id === cartaoId);
-    if (!card || !valor.trim()) return [];
-    try {
-      const centavos = reaisParaCentavos(valor);
-      const qtd = Math.max(1, Number.parseInt(parcelasQtd, 10) || 1);
-      if (centavos <= 0) return [];
-      return gerarPlanoParcelas(centavos, qtd, dataCompra, card.diaFechamento);
-    } catch {
-      return [];
-    }
-  }, [cartoesAtivos, cartaoId, valor, parcelasQtd, dataCompra]);
 
   function abrirNovoCartao() {
     setNome('');
@@ -102,25 +78,6 @@ export function CartoesScreen() {
     setNome('');
     setLimBancario('');
     setLimPessoal('');
-  }
-
-  function abrirNovaCompra() {
-    setCartaoId(cartoesAtivos[0]?.id ?? '');
-    setDesc('');
-    setValor('');
-    setParcelasQtd('1');
-    setDataCompra(dataPadraoCompetencia(competencia));
-    setCategoriaId(CATEGORIA_MERCADO_ID);
-    setEstabelecimento('');
-    setModalCompra(true);
-  }
-
-  function fecharModalCompra() {
-    setModalCompra(false);
-    setDesc('');
-    setValor('');
-    setParcelasQtd('1');
-    setEstabelecimento('');
   }
 
   async function salvarCartao(e: React.FormEvent) {
@@ -142,36 +99,6 @@ export function CartoesScreen() {
       notificar('Cartão cadastrado com sucesso.', 'success');
     } catch {
       notificar('Verifique os dados do cartão.', 'error');
-    }
-  }
-
-  async function salvarCompra(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      if (!cartaoId) {
-        notificar('Selecione um cartão.', 'error');
-        return;
-      }
-      await registrarCompraCartao({
-        cartaoId,
-        descricao: desc,
-        valorTotalCentavos: reaisParaCentavos(valor),
-        quantidadeParcelas: Math.max(1, Number.parseInt(parcelasQtd, 10) || 1),
-        dataCompra,
-        categoriaId,
-        estabelecimento: estabelecimento || undefined,
-      });
-      setModalCompra(false);
-      setDesc('');
-      setValor('');
-      setParcelasQtd('1');
-      setEstabelecimento('');
-      notificar('Compra no cartão registrada sem duplicação.', 'success');
-    } catch (err: unknown) {
-      notificar(
-        err instanceof Error ? err.message : 'Erro ao registrar compra.',
-        'error'
-      );
     }
   }
 
@@ -260,14 +187,6 @@ export function CartoesScreen() {
             <CreditCard className="h-4 w-4" aria-hidden="true" />
             Novo cartão
           </Button>
-          {cartoesAtivos.length > 0 && (
-            <Button
-              onClick={abrirNovaCompra}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Nova compra
-            </Button>
-          )}
         </div>
       </div>
 
@@ -359,7 +278,10 @@ export function CartoesScreen() {
                   {avaliacaoFatura && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-surface-canvas px-2.5 py-2 text-xs">
                       <span className="text-ink-secondary">
-                        Ciclo: <strong>{avaliacaoFatura.ciclo === 'fechada' ? 'Fechada' : 'Aberta'}</strong>
+                        Ciclo:{' '}
+                        <strong>
+                          {avaliacaoFatura.ciclo === 'fechada' ? 'Fechada' : 'Aberta'}
+                        </strong>
                         {' · '}Pago:{' '}
                         <strong className="tabular-money">
                           {formatarMoedaBRL(resumo.valorPagoFaturaAtualCentavos)}
@@ -368,7 +290,9 @@ export function CartoesScreen() {
                           <>
                             {' · '}Crédito:{' '}
                             <strong className="tabular-money text-semantic-positive">
-                              {formatarMoedaBRL(resumo.creditoExcedenteFaturaAtualCentavos)}
+                              {formatarMoedaBRL(
+                                resumo.creditoExcedenteFaturaAtualCentavos
+                              )}
                             </strong>
                           </>
                         )}
@@ -657,108 +581,6 @@ export function CartoesScreen() {
               Cancelar
             </Button>
             <Button type="submit">Salvar cartão</Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* MODAL NOVA COMPRA NO CARTÃO */}
-      <Modal
-        aberto={modalCompra}
-        titulo="Registrar compra no cartão"
-        onFechar={fecharModalCompra}
-      >
-        <form onSubmit={salvarCompra} className="space-y-3">
-          <Select
-            label="Cartão"
-            value={cartaoId}
-            onChange={(e) => setCartaoId(e.target.value)}
-          >
-            {cartoesAtivos.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-          </Select>
-          <Input
-            label="Descrição"
-            required
-            value={desc}
-            onChange={(e) => setDesc(e.target.value)}
-            placeholder="Ex.: Tênis de treino"
-          />
-          <div className="grid grid-cols-3 gap-3">
-            <Input
-              label="Valor total (R$)"
-              required
-              value={valor}
-              onChange={(e) => setValor(e.target.value)}
-              placeholder="0,00"
-            />
-            <Input
-              label="Parcelas"
-              type="number"
-              min={1}
-              max={MAX_PARCELAS_CARTAO}
-              value={parcelasQtd}
-              onChange={(e) => setParcelasQtd(e.target.value)}
-            />
-            <Input
-              label="Data compra"
-              type="date"
-              required
-              value={dataCompra}
-              onChange={(e) => setDataCompra(e.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Select
-              label="Categoria"
-              value={categoriaId}
-              onChange={(e) => setCategoriaId(e.target.value)}
-            >
-              {dados.categorias
-                .filter((c) => !c.arquivada)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-            </Select>
-            <Input
-              label="Estabelecimento"
-              value={estabelecimento}
-              onChange={(e) => setEstabelecimento(e.target.value)}
-            />
-          </div>
-
-          {previaParcelas.length > 0 && (
-            <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 text-xs">
-              <p className="font-medium text-ink-primary">
-                Impacto estimado nas próximas faturas ({previaParcelas.length}x):
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                {previaParcelas.slice(0, 6).map((p) => (
-                  <span
-                    key={p.numeroParcela}
-                    className="tabular-money rounded-pill bg-surface-secondary px-2 py-0.5 text-ink-primary"
-                  >
-                    {p.competencia}: {formatarMoedaBRL(p.valorCentavos)}
-                  </span>
-                ))}
-                {previaParcelas.length > 6 && (
-                  <span className="text-ink-muted">
-                    +{previaParcelas.length - 6} parcelas
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={fecharModalCompra}>
-              Cancelar
-            </Button>
-            <Button type="submit">Confirmar compra</Button>
           </div>
         </form>
       </Modal>

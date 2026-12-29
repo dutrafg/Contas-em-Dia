@@ -14,6 +14,7 @@ import {
   Settings,
   TrendingUp,
 } from 'lucide-react';
+import { sugerirLancamento } from '@/app/contextoLancamento';
 import { useApp, type DestinoNavegacao } from '@/app/useApp';
 import { formatarCompetenciaBR } from '@/domain/finance/date';
 import { useToast } from '@/components/ui/useToast';
@@ -47,6 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const {
     destino,
     setDestino,
+    abaRegistros,
     competencia,
     podeVoltarMes,
     avancarMes,
@@ -76,6 +78,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const { atualizacaoDisponivel, aplicarAtualizacao, dispensarAviso } = usePwaUpdate();
+
+  // Apenas o atalho global escolhe o formulário conforme a tela atual.
+  function abrirLancamentoContextual() {
+    const prefill = sugerirLancamento(destino, abaRegistros);
+    abrirLancamentoRapido(prefill.modo, prefill);
+  }
 
   return (
     <div className="min-h-[100dvh] bg-surface-canvas text-ink-primary md:flex">
@@ -214,7 +222,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {/* Ação global única em telas maiores; smartphones usam o botão flutuante. */}
               <button
                 type="button"
-                onClick={() => abrirLancamentoRapido('despesa')}
+                onClick={abrirLancamentoContextual}
                 aria-label="Novo lançamento"
                 title="Novo lançamento"
                 className="hidden min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-control bg-accent px-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover md:flex"
@@ -306,7 +314,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!lancamentoRapidoAberto && destino !== 'configuracoes' && (
         <button
           type="button"
-          onClick={() => abrirLancamentoRapido('despesa')}
+          onClick={abrirLancamentoContextual}
           aria-label="Novo lançamento rápido"
           className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-elevated transition-transform active:scale-95 md:hidden"
         >

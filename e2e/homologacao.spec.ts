@@ -37,24 +37,27 @@ async function receita(
 ) {
   await navegar(p, 'Registros');
   await p.getByRole('tab', { name: 'Receitas', exact: true }).click();
-  await p.getByRole('button', { name: 'Nova receita', exact: true }).click();
+  await p.getByRole('button', { name: 'Novo lançamento', exact: true }).click();
   const d = p.getByRole('dialog');
-  await d.getByLabel('Descrição').fill(nome);
+  await d.getByLabel('Descrição (opcional)').fill(nome);
   await d.getByLabel(/Valor/).fill(valor);
   await d.getByLabel('Origem').selectOption(origem);
-  await d.getByLabel(/Data/).fill(data);
-  await d.getByRole('button', { name: 'Salvar receita' }).click();
+  await d.getByRole('button', { name: 'Outra data' }).click();
+  await d.getByLabel('Data', { exact: true }).fill(data);
+  await d.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(d).toHaveCount(0);
 }
 async function despesa(p: Page, nome: string, valor: string, data = '2027-01-10') {
   await navegar(p, 'Registros');
   await p.getByRole('tab', { name: 'Despesas', exact: true }).click();
-  await p.getByRole('button', { name: 'Nova despesa', exact: true }).click();
+  await p.getByRole('button', { name: 'Novo lançamento', exact: true }).click();
   const d = p.getByRole('dialog');
-  await d.getByLabel('Descrição').fill(nome);
+  await d.getByLabel('Descrição (opcional)').fill(nome);
   await d.getByLabel(/Valor/).fill(valor);
-  await d.getByLabel(/Categoria/).selectOption('cat-mercado');
-  await d.getByLabel(/Data/).fill(data);
+  await d.getByLabel('Categoria', { exact: true }).selectOption('cat-mercado');
+  await d.getByRole('button', { name: 'Pix', exact: true }).click();
+  await d.getByRole('button', { name: 'Outra data' }).click();
+  await d.getByLabel('Data', { exact: true }).fill(data);
   await d.locator('button[type=submit]').click();
   await expect(d).toHaveCount(0);
 }
@@ -72,11 +75,12 @@ async function cartao(p: Page) {
 }
 async function compra(p: Page) {
   await cartao(p);
-  await p.getByRole('button', { name: 'Nova compra', exact: true }).click();
+  await p.getByRole('button', { name: 'Novo lançamento', exact: true }).click();
   const d = p.getByRole('dialog');
-  await d.getByLabel('Descrição').fill('Compra teste');
-  await d.getByLabel(/Valor total/).fill('1200,00');
+  await d.getByLabel('Descrição (opcional)').fill('Compra teste');
+  await d.getByLabel('Valor', { exact: true }).fill('1200,00');
   await d.getByLabel('Parcelas').fill('12');
+  await expect(d.getByText('Impacto estimado nas próximas faturas (12x):')).toBeVisible();
   await d.locator('button[type=submit]').click();
   await expect(d).toHaveCount(0);
 }
@@ -91,7 +95,7 @@ async function cdb(p: Page) {
 }
 async function aporte(p: Page) {
   await cdb(p);
-  await p.getByRole('button', { name: 'Aportar', exact: true }).click();
+  await p.getByRole('button', { name: 'Novo lançamento', exact: true }).click();
   const d = p.getByRole('dialog');
   await d.getByLabel(/Valor/).fill('1000,00');
   await d.getByLabel('Data', { exact: true }).fill('2027-01-20');

@@ -1,6 +1,6 @@
 {
   "name": "contas-em-dia",
-  "version": "2.0.0-rc.10",
+  "version": "2.0.0-rc.11",
   "private": true,
   "type": "module",
   "description": "Contas em Dia 2.0 — Edição 2027: controle financeiro pessoal local-first e offline-first.",
