@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { montarAppDist } from './distServer';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 
 async function abrir(page: Page) {
   await page.getByRole('button', { name: 'Novo lançamento', exact: true }).click();
@@ -73,8 +73,21 @@ test('R70: orçamento, calendário, duplicidade, privacidade e relatório real',
   ).toBeVisible();
   await page.getByRole('button', { name: 'Mostrar valores financeiros' }).click();
   await nav.getByRole('button', { name: 'Estatística', exact: true }).click();
-  const popupPromise = page.waitForEvent('popup');
+  // Exportação real, inclusive offline antes da primeira geração.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.context().setOffline(true);
+  const pdfPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Relatório mensal PDF' }).click();
+  const download = await pdfPromise;
+  await mkdir('test-results/r70', { recursive: true });
+  await download.saveAs('test-results/r70/relatorio-mensal-direto.pdf');
+  const bytes = await readFile('test-results/r70/relatorio-mensal-direto.pdf');
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(bytes.toString('latin1')).toContain('R$ 50,00');
+  expect(download.suggestedFilename()).toBe('contas-em-dia-relatorio-2027-01.pdf');
+  await page.context().setOffline(false);
+  const popupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Imprimir', exact: true }).click();
   const popup = await popupPromise;
   await expect(
     popup.getByRole('heading', { name: 'Contas em Dia · Relatório financeiro' })

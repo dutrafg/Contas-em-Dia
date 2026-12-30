@@ -1573,10 +1573,10 @@ export async function executarDiagnostico(
           await executarTeste(
             'D32',
             'Sugestões, revisão de duplicidade e relatório mensal',
-            'Sugestão exata, coincidência detectada sem gravação e relatório reconciliado',
+            'Sugestão exata, coincidência detectada sem gravação e relatório PDF e HTML reconciliados',
             async () => {
               const f = calcularFechamentoMensal({ competencia: comp, ...base });
-              const rel = gerarRelatorioMensal({
+              const dadosRel = {
                 fechamento: f,
                 orcamentos: orc,
                 meta,
@@ -1584,7 +1584,21 @@ export async function executarDiagnostico(
                 retiradas: 0,
                 reposicoes: 0,
                 ref,
-              });
+              };
+              const rel = gerarRelatorioMensal(dadosRel);
+              const { gerarRelatorioPdf } = await import('@/services/relatorioPdf');
+              const pdf = gerarRelatorioPdf(dadosRel);
+              const arquivo = pdf.output();
+              if (
+                !arquivo.startsWith('%PDF-') ||
+                !arquivo.includes('R$ 20,00') ||
+                !arquivo.includes('Fluxo de caixa e aportes') ||
+                !arquivo.includes('Compras realizadas por categoria') ||
+                !arquivo.includes('Progresso da meta prevista') ||
+                pdf.getNumberOfPages() < 3
+              ) {
+                throw new Error('PDF inválido ou valor reconciliado ausente.');
+              }
               if (
                 sugerirCategoria(base.despesas, '', 'loja teste') !==
                   CATEGORIA_MERCADO_ID ||
@@ -1611,9 +1625,9 @@ export async function executarDiagnostico(
                 throw new Error('Sugestão ou relatório inconsistente.');
               return {
                 observado:
-                  'Coincidência positiva, controle negativo e HTML reconciliado.',
+                  'Coincidência positiva, controle negativo e PDF vetorial/HTML reconciliados.',
                 evidencia:
-                  'Não houve mutação; PDF e privacidade visual verificados em navegador separadamente.',
+                  'Sem mutação; assinatura PDF, número de páginas e centavos conferidos no cenário isolado; download offline e privacidade testados em navegador.',
               };
             }
           )

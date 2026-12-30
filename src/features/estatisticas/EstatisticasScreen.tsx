@@ -1,13 +1,16 @@
-import { gerarRelatorioMensal } from '@/domain/finance/relatorioMensal';
+import {
+  gerarRelatorioMensal,
+  type DadosRelatorioMensal,
+} from '@/domain/finance/relatorioMensal';
 import { resumirOrcamentos } from '@/domain/finance/orcamentos';
 import { calcularMetaInvestimento } from '@/domain/finance/metas';
 import { calcularPosicaoCdb } from '@/domain/finance/investimentos';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/useToast';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ComparacoesPanel } from './ComparacoesPanel';
 import { AgendaFinanceiraPanel } from './AgendaFinanceiraPanel';
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, Download, Printer } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -134,8 +137,11 @@ export default function EstatisticasScreen() {
     [competencia, dados, dataHoje]
   );
 
-  function abrirRelatorio() {
-    if (ocultarValores) return;
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const pdfEmCurso = useRef(false);
+
+  // Reutiliza o fechamento, o orçamento e a posição de investimentos da tela.
+  function dadosRelatorio(): DadosRelatorioMensal {
     const patrimonio = dados.investimentos.reduce(
       (s, inv) =>
         s +
@@ -154,7 +160,7 @@ export default function EstatisticasScreen() {
     const em = dados.emergencias.filter(
       (e) => e.competencia === competencia && e.dataRetirada <= dataHoje
     );
-    const html = gerarRelatorioMensal({
+    return {
       fechamento,
       orcamentos: resumirOrcamentos(
         dados.categorias,
@@ -173,7 +179,13 @@ export default function EstatisticasScreen() {
       retiradas: em.reduce((s, e) => s + e.valorRetiradoCentavos, 0),
       reposicoes: em.reduce((s, e) => s + e.valorRepostoCentavos, 0),
       ref: dataHoje,
-    });
+    };
+  }
+
+  // Mantém a impressão como alternativa ao download direto.
+  function abrirRelatorio() {
+    if (ocultarValores) return;
+    const html = gerarRelatorioMensal(dadosRelatorio());
     const janela = window.open('', '_blank');
     if (!janela) {
       notificar('Permita abrir a janela de impressão.', 'error');
@@ -185,18 +197,52 @@ export default function EstatisticasScreen() {
     janela.document.close();
   }
 
+  // Gera o arquivo sem popup ou conexão externa, com proteção de privacidade.
+  async function baixarPdf() {
+    if (ocultarValores || pdfEmCurso.current) return;
+    pdfEmCurso.current = true;
+    setGerandoPdf(true);
+    try {
+      const entrada = dadosRelatorio();
+      const { gerarRelatorioPdf } = await import('@/services/relatorioPdf');
+      if (document.documentElement.dataset.privacidade === 'oculta') return;
+      gerarRelatorioPdf(entrada).save(
+        `contas-em-dia-relatorio-${entrada.fechamento.competencia}.pdf`
+      );
+      notificar('Download do relatório PDF solicitado.', 'success');
+    } catch {
+      console.warn('[Relatório] Falha ao gerar PDF local.');
+      notificar(
+        'Não foi possível gerar o PDF. Tente novamente ou use Imprimir.',
+        'error'
+      );
+    } finally {
+      pdfEmCurso.current = false;
+      setGerandoPdf(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
-          variant="secondary"
-          disabled={ocultarValores}
+          variant="primary"
+          disabled={ocultarValores || gerandoPdf}
           title={
             ocultarValores ? 'Mostre os valores antes de gerar o relatório' : undefined
           }
+          onClick={() => void baixarPdf()}
+          aria-label="Relatório mensal PDF"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          {gerandoPdf ? 'Gerando PDF...' : 'Relatório mensal PDF'}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={ocultarValores || gerandoPdf}
           onClick={abrirRelatorio}
         >
-          Relatório mensal PDF
+          <Printer className="h-4 w-4" aria-hidden="true" /> Imprimir
         </Button>
       </div>
       <FechamentoMensalPanel fechamento={fechamento} />

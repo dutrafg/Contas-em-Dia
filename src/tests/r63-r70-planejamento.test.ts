@@ -23,6 +23,7 @@ import { montarAlertasFinanceiros } from '@/domain/finance/alertas';
 import { avaliarLimite } from '@/domain/finance/limites';
 import { existeLancamentoSemelhante, sugerirCategoria } from '@/domain/finance/sugestoes';
 import { calcularFechamentoMensal } from '@/domain/finance/fechamentoMensal';
+import { gerarRelatorioPdf } from '@/services/relatorioPdf';
 import { gerarRelatorioMensal } from '@/domain/finance/relatorioMensal';
 import { exportarBackupJson, restaurarBackupSeguro } from '@/services/backupService';
 
@@ -192,6 +193,57 @@ describe('R63–R70: planejamento integrado, valores em centavos', () => {
       });
       expect(rel).toContain('Resultado de caixa do mês');
       expect(rel).toMatch(/R\$\s*80,00/);
+      const modelo = {
+        fechamento,
+        orcamentos: orc,
+        meta,
+        patrimonio: 0,
+        retiradas: 0,
+        reposicoes: 0,
+        ref: '2027-01-10',
+      };
+      const pdf = gerarRelatorioPdf(modelo);
+      expect(pdf.output()).toContain('R$ 80,00');
+      expect(pdf.getNumberOfPages()).toBe(3);
+      expect(pdf.output()).toContain('Fluxo de caixa e aportes');
+      expect(pdf.output()).toContain('Compras realizadas por categoria');
+      expect(pdf.output()).toContain('Progresso da meta prevista');
+      const vazio = gerarRelatorioPdf({
+        ...modelo,
+        fechamento: { ...fechamento, porCategoria: [] },
+        orcamentos: [],
+        meta: { ...meta, metaPrevista: 0, progresso: 0, taxaGuardada: null },
+      });
+      expect(vazio.getNumberOfPages()).toBe(3);
+      expect(vazio.output()).toContain('Sem compras registradas');
+      expect(vazio.output()).toContain('Sem meta');
+      const superado = gerarRelatorioPdf({
+        ...modelo,
+        meta: { ...meta, metaPrevista: 100, aplicado: 150, progresso: 150 },
+        fechamento: {
+          ...fechamento,
+          porCategoria: Array.from({ length: 7 }, (_, i) => ({
+            categoriaId: 'teste-' + i,
+            nome: 'Teste ' + i,
+            totalCentavos: 100,
+            percentual: 14,
+          })),
+        },
+      });
+      expect(superado.output()).toContain('150%');
+      expect(superado.output()).toContain('Demais categorias');
+      const categorias = Array.from({ length: 85 }, (_, i) => ({
+        ...orc[0]!,
+        categoria: {
+          ...orc[0]!.categoria,
+          nome: `Categoria teste ${i} - nome longo para quebra de linha`,
+        },
+        realizado: 100,
+      }));
+      const longo = gerarRelatorioPdf({ ...modelo, orcamentos: categorias });
+      expect(longo.getNumberOfPages()).toBeGreaterThan(3);
+      expect(longo.output()).toContain('Categoria teste 84');
+
       await inicializarBancoLocal(dest);
       const backup = await exportarBackupJson(db);
       await restaurarBackupSeguro(backup, dest);

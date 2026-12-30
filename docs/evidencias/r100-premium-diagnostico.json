@@ -9,7 +9,7 @@
     "serviceWorkerSuportado": true,
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.33 Safari/537.36"
   },
-  "duracaoTotalMs": 766,
+  "duracaoTotalMs": 572,
   "resumo": {
     "total": 42,
     "pass": 42,
@@ -51,7 +51,7 @@
       "esperado": "1 despesa de mercado no crédito; pagamento da fatura mantém 1 despesa total",
       "observado": "Despesas=1, Mercado=45000c, Fatura restante=0c; previsão convertida sem duplicação",
       "evidencia": "Zero duplicação no pagamento de fatura",
-      "duracaoMs": 164,
+      "duracaoMs": 0,
       "status": "PASS"
     },
     {
@@ -78,7 +78,7 @@
       "esperado": "Backup válido restaurado integralmente e JSON adulterado rejeitado",
       "observado": "Restauração validada (2 receitas), adulterado rejeitado",
       "evidencia": "Falha na verificação de integridade (checksum divergente). Arquivo pode estar corrompido.",
-      "duracaoMs": 0,
+      "duracaoMs": 154,
       "status": "PASS"
     },
     {
@@ -86,7 +86,7 @@
       "descricao": "Estorno de compra no cartão remove despesa vinculada",
       "esperado": "Despesa removida e parcelas marcadas como estornadas",
       "observado": "Despesa vinculada=0, parcelas ativas=0",
-      "evidencia": "Compra cc-5c08581a-c05c-4f21-adb8-4986ca3b0b6a estornada atomicamente",
+      "evidencia": "Compra cc-24fd1032-95df-402f-9705-643ab6068c60 estornada atomicamente",
       "duracaoMs": 0,
       "status": "PASS"
     },
@@ -94,9 +94,9 @@
       "id": "D09",
       "descricao": "A08: Teste de volume isolado (1.000 despesas com exportação e restauração)",
       "esperado": "1.000 despesas gravadas, consultadas, exportadas e restauradas com total exato em centavos",
-      "observado": "1.000 despesas gravadas, exportadas e restauradas (1749500c) em 200 ms",
+      "observado": "1.000 despesas gravadas, exportadas e restauradas (1749500c) em 115 ms",
       "evidencia": "Oráculo de centavos e contagem exatos; bancos isolados descartados",
-      "duracaoMs": 200,
+      "duracaoMs": 115,
       "status": "PASS"
     },
     {
@@ -123,7 +123,7 @@
       "esperado": "Patrimônio após resgate e conciliação com aporte posterior calculados sem distorção",
       "observado": "Patrimônio fev=122200c, aportes jan=100000c",
       "evidencia": "B03, B04 e B12 verificados no banco isolado",
-      "duracaoMs": 101,
+      "duracaoMs": 0,
       "status": "PASS"
     },
     {
@@ -239,7 +239,7 @@
       "descricao": "Criação atômica de lançamento + recorrência sem duplicação no 1º mês (C01/C03)",
       "esperado": "Integridade Financeira",
       "observado": "Sem duplicação inicial; receita atrasada preserva ocorrência seguinte.",
-      "evidencia": "recorrenciaId=rr-7bafc181-350c-4c3a-9595-3f02bb79bccb, duplicatas=0",
+      "evidencia": "recorrenciaId=rr-5e1a6a3b-ab1c-41c6-892a-dd9015164c0c, duplicatas=0",
       "duracaoMs": 0,
       "status": "PASS"
     },
@@ -249,7 +249,7 @@
       "esperado": "Segurança e Backup",
       "observado": "Recorrência excluída sem órfãos; backup validado e 0 falhas automáticas.",
       "evidencia": "orfaos=0, backupValido=true, falhasAuto=0",
-      "duracaoMs": 100,
+      "duracaoMs": 0,
       "status": "PASS"
     },
     {
@@ -300,9 +300,9 @@
     {
       "id": "D32",
       "descricao": "Sugestões, revisão de duplicidade e relatório mensal",
-      "esperado": "Sugestão exata, coincidência detectada sem gravação e relatório reconciliado",
-      "observado": "Coincidência positiva, controle negativo e HTML reconciliado.",
-      "evidencia": "Não houve mutação; PDF e privacidade visual verificados em navegador separadamente.",
+      "esperado": "Sugestão exata, coincidência detectada sem gravação e relatório PDF e HTML reconciliados",
+      "observado": "Coincidência positiva, controle negativo e PDF vetorial/HTML reconciliados.",
+      "evidencia": "Sem mutação; assinatura PDF, número de páginas e centavos conferidos no cenário isolado; download offline e privacidade testados em navegador.",
       "duracaoMs": 0,
       "status": "PASS"
     },
@@ -348,7 +348,7 @@
       "esperado": "10.000c devido em fevereiro após crédito; sem reaproveitamento",
       "observado": "Fevereiro: 20.000c → 10.000c → quitado. Março: 3.000c; outro cartão intacto.",
       "evidencia": "Estorno parcial, integral, repetido; corte, agenda, limite de pagamento e backup validados.",
-      "duracaoMs": 100,
+      "duracaoMs": 0,
       "status": "PASS"
     },
     {
@@ -366,7 +366,7 @@
       "esperado": "95.000c no corte; reserva 10.000c; sem antecipações",
       "observado": "95.000c no corte; 135.000c no fim; reserva 10.000c/25.000c",
       "evidencia": "Oráculo independente e comparação com saldo acumulado; salário 10%, personal 30%.",
-      "duracaoMs": 0,
+      "duracaoMs": 101,
       "status": "PASS"
     },
     {
@@ -384,7 +384,7 @@
       "esperado": "Revisão obsoleta rejeitada, reset e recuperação",
       "observado": "Reset obsoleto bloqueado; base zerada; backup recuperado",
       "evidencia": "Transações reais, revisão concorrente e regras padrão 10%/30%.",
-      "duracaoMs": 101,
+      "duracaoMs": 0,
       "status": "PASS"
     },
     {

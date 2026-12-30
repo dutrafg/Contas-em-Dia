@@ -3,8 +3,7 @@ import type { ResumoFechamentoMensal } from './fechamentoMensal';
 import type { resumirOrcamentos } from './orcamentos';
 import type { calcularMetaInvestimento } from './metas';
 
-/** HTML local autocontido para impressão; textos do usuário escapados e números reconciliados. */
-export function gerarRelatorioMensal(input: {
+export interface DadosRelatorioMensal {
   fechamento: ResumoFechamentoMensal;
   orcamentos: ReturnType<typeof resumirOrcamentos>;
   meta: ReturnType<typeof calcularMetaInvestimento>;
@@ -12,16 +11,12 @@ export function gerarRelatorioMensal(input: {
   retiradas: number;
   reposicoes: number;
   ref: string;
-}): string {
-  const { fechamento: f, orcamentos, meta } = input;
-  const esc = (s: string) =>
-    s.replace(
-      /[&<>"']/g,
-      (c) =>
-        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c
-    );
-  const dinheiro = (v: number) => esc(formatarMoedaBRL(v));
-  const itens: [string, number][] = [
+}
+
+/** Indicadores compartilhados pelo relatório de impressão e pelo PDF. */
+export function indicadoresRelatorio(input: DadosRelatorioMensal): [string, number][] {
+  const { fechamento: f, meta } = input;
+  return [
     ['Receitas recebidas', f.receitasRecebidasCentavos],
     ['Despesas pagas (inclui faturas)', f.despesasPagasCentavos],
     ['Resultado de caixa do mês', f.resultadoCaixaMesCentavos],
@@ -43,6 +38,19 @@ export function gerarRelatorioMensal(input: {
     ['Retiradas da reserva registradas no mês', input.retiradas],
     ['Reposições vinculadas às retiradas do mês (acumuladas)', input.reposicoes],
   ];
+}
+
+/** HTML local autocontido para impressão; textos do usuário escapados e números reconciliados. */
+export function gerarRelatorioMensal(input: DadosRelatorioMensal): string {
+  const { fechamento: f, orcamentos } = input;
+  const esc = (s: string) =>
+    s.replace(
+      /[&<>"']/g,
+      (c) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c
+    );
+  const dinheiro = (v: number) => esc(formatarMoedaBRL(v));
+  const itens = indicadoresRelatorio(input);
   const linhas = itens
     .map(([nome, valor]) => `<tr><th>${esc(nome)}</th><td>${dinheiro(valor)}</td></tr>`)
     .join('');

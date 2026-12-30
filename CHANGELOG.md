@@ -2,6 +2,9 @@
 
 ## 2.0.0-rc.15 — R100 (2026-12-30)
 
+- PDF Premium V2: três páginas temáticas, gráficos vetoriais de barras e rosca, comparação mensal, tabela de limites e progresso das reservas; visual A4 refinado.
+- Complemento PDF: download direto do relatório mensal A4, gráficos vetoriais e paginação automática; impressão antiga mantida como alternativa.
+
 - Fechamento e metas respeitam data de referência; CDB antigo conciliado sem receita ou aporte fictício.
 - Vencimento junto ao mês de fechamento, limites vazios simplificados e modal adaptado ao viewport visual.
 - Reset transacional com revisão concorrente e cópia preventiva solicitada; mensagens de backup precisas.
