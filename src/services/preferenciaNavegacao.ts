@@ -1,9 +1,13 @@
 const CHAVE_BARRA = 'ced_barra_lateral_v1';
 
-/** A barra começa recolhida; armazenamento bloqueado nunca impede a navegação. */
+/** Em desktop, começa expandida; tablets priorizam espaço. Preferências explícitas têm precedência. */
 export function lerBarraRecolhida(armazenamento?: Pick<Storage, 'getItem'>): boolean {
   try {
-    return (armazenamento ?? localStorage).getItem(CHAVE_BARRA) !== 'expandida';
+    const valor = (armazenamento ?? localStorage).getItem(CHAVE_BARRA);
+    if (valor === 'expandida' || valor === 'recolhida') return valor === 'recolhida';
+    return (
+      typeof window === 'undefined' || !window.matchMedia?.('(min-width: 1024px)').matches
+    );
   } catch {
     return true;
   }

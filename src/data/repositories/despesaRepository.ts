@@ -26,7 +26,8 @@ import type {
   SituacaoDespesa,
   TipoDespesa,
 } from '@/domain/types/finance';
-import { categoriaSchema } from '@/domain/validation/schemas';
+import { CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
+import { categoriaSchema, orcamentoSchema } from '@/domain/validation/schemas';
 import { notificarAlteracaoDados } from '@/services/crossTabSync';
 import { gerarId } from '@/utils/id';
 
@@ -317,6 +318,16 @@ export async function definirOrcamentoMensal(
   referenciaId?: string,
   database: ContasDatabase = db
 ): Promise<Orcamento> {
+  if (escopo === 'categoria' && referenciaId === CATEGORIA_MERCADO_ID) {
+    escopo = 'mercado';
+    referenciaId = undefined;
+  }
+  if (
+    !Number.isSafeInteger(limiteCentavos) ||
+    limiteCentavos < 0 ||
+    limiteCentavos > MAX_CENTAVOS_SEGUROS
+  )
+    throw new Error('Limite inválido.');
   const agoraIso = new Date().toISOString();
   const chaveUnica = gerarChaveUnicaOrcamento(competencia, escopo, referenciaId);
 
@@ -326,6 +337,11 @@ export async function definirOrcamentoMensal(
       .equals(chaveUnica)
       .first();
 
+    if (
+      escopo === 'categoria' &&
+      (!referenciaId || !(await database.categorias.get(referenciaId)))
+    )
+      throw new Error('Categoria inválida.');
     const registro: Orcamento = {
       id: existente?.id ?? `orc-${competencia}-${escopo}-${referenciaId ?? 'global'}`,
       chaveUnica,
@@ -337,7 +353,7 @@ export async function definirOrcamentoMensal(
       atualizadoEm: agoraIso,
     };
 
-    await database.orcamentos.put(registro);
+    await database.orcamentos.put(orcamentoSchema.parse(registro));
     return registro;
   });
 

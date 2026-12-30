@@ -1,12 +1,18 @@
-import { calcularResumoCartao } from '@/domain/finance/cartoes';
+import {
+  calcularResumoCartao,
+  distribuirCreditosFaturas,
+} from '@/domain/finance/cartoes';
 import {
   COMPETENCIA_INICIAL_2027,
   deslocarCompetencia,
+  referenciaCompetencia,
 } from '@/domain/finance/date';
 import { CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
+import { movimentacaoCaixaEmergencia } from './emergencia';
 import { resumirReceitasCompetencia } from '@/domain/finance/receitas';
 import type {
   Aporte,
+  Emergencia,
   Cartao,
   Categoria,
   Centavos,
@@ -39,6 +45,7 @@ export interface ResumoFechamentoMensal {
   reservaObrigatoriaCentavos: Centavos;
   aportesMesCentavos: Centavos;
   resgatesMesCentavos: Centavos;
+  transferenciasEmergenciaCentavos: Centavos;
   reservaPendenteCentavos: Centavos;
   resultadoCaixaMesCentavos: Centavos;
   variacaoDespesasMesAnteriorCentavos: Centavos | null;
@@ -58,12 +65,11 @@ export function calcularFechamentoMensal(entrada: {
   reservas: Reserva[];
   aportes: Aporte[];
   resgates: Resgate[];
+  emergencias?: Emergencia[];
 }): ResumoFechamentoMensal {
   const { competencia } = entrada;
   const competenciaAnterior =
-    competencia > COMPETENCIA_INICIAL_2027
-      ? deslocarCompetencia(competencia, -1)
-      : null;
+    competencia > COMPETENCIA_INICIAL_2027 ? deslocarCompetencia(competencia, -1) : null;
 
   const receitasMes = entrada.receitas.filter((r) => r.competencia === competencia);
   const despesasMes = entrada.despesas.filter((d) => d.competencia === competencia);
@@ -84,9 +90,19 @@ export function calcularFechamentoMensal(entrada: {
 
   const saidasCaixaMes = despesasPagasCentavos + pagamentosFaturaMes;
 
-  const compromissosPendentesCentavos = despesasMes
-    .filter((d) => d.situacao === 'prevista' && !d.compraCartaoId)
-    .reduce((acc, d) => acc + d.valorCentavos, 0);
+  const creditos = distribuirCreditosFaturas(
+    entrada.faturas,
+    entrada.parcelasCartao,
+    entrada.pagamentosFatura
+  );
+  const faturasPendentes = entrada.faturas
+    .filter((f) => f.dataVencimento.startsWith(competencia))
+    .reduce((s, f) => s + (creditos.porFatura.get(f.id)?.saldo ?? 0), 0);
+  const compromissosPendentesCentavos =
+    faturasPendentes +
+    despesasMes
+      .filter((d) => d.situacao === 'prevista' && !d.compraCartaoId)
+      .reduce((acc, d) => acc + d.valorCentavos, 0);
 
   const gastoMercadoCentavos = despesasMes
     .filter((d) => d.categoriaId === CATEGORIA_MERCADO_ID)
@@ -113,6 +129,11 @@ export function calcularFechamentoMensal(entrada: {
     0
   );
 
+  const transferenciasEmergenciaCentavos = movimentacaoCaixaEmergencia(
+    entrada.emergencias ?? [],
+    competencia + '-01',
+    referenciaCompetencia(competencia, '9999-12-31')
+  ).liquido;
   const mapaCat = new Map(entrada.categorias.map((c) => [c.id, c.nome]));
   const somaPorCat = new Map<string, number>();
   for (const d of despesasMes) {
@@ -163,9 +184,14 @@ export function calcularFechamentoMensal(entrada: {
     reservaObrigatoriaCentavos: resumoRec.reservaObrigatoriaTotalCentavos,
     aportesMesCentavos,
     resgatesMesCentavos,
+    transferenciasEmergenciaCentavos,
     reservaPendenteCentavos: resumoRec.reservaPendenteCentavos,
     resultadoCaixaMesCentavos:
-      resumoRec.totalRecebidoCentavos - saidasCaixaMes - aportesMesCentavos + resgatesMesCentavos,
+      resumoRec.totalRecebidoCentavos -
+      saidasCaixaMes -
+      aportesMesCentavos +
+      resgatesMesCentavos +
+      transferenciasEmergenciaCentavos,
     variacaoDespesasMesAnteriorCentavos,
     variacaoReceitasMesAnteriorCentavos,
     porCategoria,

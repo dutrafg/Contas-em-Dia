@@ -2,6 +2,7 @@ import { deslocarCompetencia, obterCompetencia } from '@/domain/finance/date';
 import { dividirParcelasExatas } from '@/domain/finance/money';
 import type {
   Cartao,
+  CompraCartao,
   Centavos,
   CompetenciaMensal,
   DataISO,
@@ -17,10 +18,7 @@ import type {
  * - Compras realizadas até o dia de fechamento efetivo (inclusive) entram na fatura da competência atual.
  * - Compras realizadas após o dia de fechamento efetivo entram na fatura do mês seguinte.
  */
-function montarDataNoMes(
-  competencia: CompetenciaMensal,
-  diaDesejado: number
-): DataISO {
+function montarDataNoMes(competencia: CompetenciaMensal, diaDesejado: number): DataISO {
   const ano = Number(competencia.slice(0, 4));
   const mes = Number(competencia.slice(5, 7));
   const ultimoDiaMes = new Date(ano, mes, 0).getDate();
@@ -98,7 +96,8 @@ interface AvaliacaoFatura {
   /** Ciclo de fechamento da fatura (A04): separada da situação de pagamento. */
   ciclo: 'aberta' | 'fechada';
   /** Situação de pagamento explícita na data de referência (A04/B09). */
-  situacaoPagamento: 'quitada_zerada' | 'em_aberto' | 'parcial' | 'paga' | 'vencida' | 'credito';
+  situacaoPagamento:
+    'quitada_zerada' | 'em_aberto' | 'parcial' | 'paga' | 'vencida' | 'credito';
   /** Indica fatura vencida e ainda com saldo devido > 0. */
   emAtraso: boolean;
   /** Situação compatível com o campo persistido `Fatura['situacao']`. */
@@ -234,12 +233,100 @@ export function recalcularEstadoFatura(
   };
 }
 
+/** Reconstitui estornos conhecidos no corte, na mesma ordem inversa usada no repositório.
+ * Registros legados sem eventos preservam o valor original disponível, sem inventar uma data.
+ */
+export function parcelasAteReferencia(
+  parcelas: ParcelaCartao[],
+  compras: CompraCartao[],
+  ref: DataISO
+) {
+  const porCompra = new Map(
+    compras.filter((c) => c.dataCompra <= ref).map((c) => [c.id, c])
+  );
+  const grupos = new Map<string, ParcelaCartao[]>();
+  for (const p of parcelas) {
+    if (!porCompra.has(p.compraCartaoId)) continue;
+    const grupo = grupos.get(p.compraCartaoId) ?? [];
+    grupo.push(p);
+    grupos.set(p.compraCartaoId, grupo);
+  }
+  return [...grupos.entries()].flatMap(([id, grupo]) => {
+    const compra = porCompra.get(id)!;
+    const eventos = (compra.historicoEventos ?? []).filter(
+      (e) => e.tipo === 'estorno_total' || e.tipo === 'estorno_parcial'
+    );
+    if (!eventos.length || eventos.every((e) => e.data <= ref)) return grupo;
+    let restante = eventos
+      .filter((e) => e.data <= ref)
+      .reduce((s, e) => s + (e.valorCentavos ?? 0), 0);
+    return [...grupo]
+      .sort((a, b) => b.numeroParcela - a.numeroParcela)
+      .map((p) => {
+        const valor = Math.min(p.valorCentavos, restante);
+        restante -= valor;
+        return {
+          ...p,
+          valorEstornadoCentavos: valor,
+          estornada: valor === p.valorCentavos,
+        };
+      });
+  });
+}
+
+/** Distribui créditos por cartão e ordem de fechamento, sem pagamentos fictícios.
+ * Os registros persistidos são fatos brutos; o crédito aplicado é uma visão recalculável.
+ */
+export function distribuirCreditosFaturas(
+  faturas: Fatura[],
+  parcelas: ParcelaCartao[],
+  pagamentos?: PagamentoFatura[]
+) {
+  const totais = new Map<string, number>();
+  const pagos = new Map<string, number>();
+  for (const p of parcelas)
+    totais.set(p.faturaId, (totais.get(p.faturaId) ?? 0) + valorLiquidoParcela(p));
+  for (const p of pagamentos ?? [])
+    pagos.set(p.faturaId, (pagos.get(p.faturaId) ?? 0) + p.valorCentavos);
+  const creditoPorCartao = new Map<string, number>();
+  const porFatura = new Map<
+    string,
+    {
+      total: number;
+      pago: number;
+      creditoAplicado: number;
+      saldo: number;
+      creditoGerado: number;
+    }
+  >();
+  for (const f of [...faturas].sort(
+    (a, b) => a.competencia.localeCompare(b.competencia) || a.id.localeCompare(b.id)
+  )) {
+    const total = totais.get(f.id) ?? 0;
+    const pago = pagamentos ? (pagos.get(f.id) ?? 0) : f.valorPagoCentavos;
+    const anterior = creditoPorCartao.get(f.cartaoId) ?? 0;
+    const divida = Math.max(0, total - pago);
+    const creditoAplicado = Math.min(anterior, divida);
+    const creditoGerado = Math.max(0, pago - total);
+    porFatura.set(f.id, {
+      total,
+      pago,
+      creditoAplicado,
+      saldo: divida - creditoAplicado,
+      creditoGerado,
+    });
+    creditoPorCartao.set(f.cartaoId, anterior - creditoAplicado + creditoGerado);
+  }
+  return { porFatura, creditoPorCartao };
+}
+
 interface ResumoCartao {
   cartaoId: string;
   faturaAtualCentavos: Centavos;
   valorPagoFaturaAtualCentavos: Centavos;
   saldoRestanteFaturaAtualCentavos: Centavos;
   creditoExcedenteFaturaAtualCentavos: Centavos;
+  creditoAplicadoFaturaAtualCentavos: Centavos;
   creditoTotalCartaoCentavos: Centavos;
   comprometidoTotalAbertoCentavos: Centavos;
   limiteBancarioDisponivelCentavos: Centavos;
@@ -264,62 +351,33 @@ export function calcularResumoCartao(
     .filter((p) => p.competencia === competenciaAtual)
     .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
 
-  const valorPagoFaturaAtualCentavos = faturaAtual
-    ? pagamentos
-        .filter((pg) => pg.faturaId === faturaAtual.id)
-        .reduce((acc, pg) => acc + pg.valorCentavos, 0)
-    : 0;
-
-  const estadoAtual = recalcularEstadoFatura(
-    faturaAtualCentavos,
-    valorPagoFaturaAtualCentavos
-  );
+  const creditos = distribuirCreditosFaturas(faturasCartao, parcelasAtivas, pagamentos);
+  const atual = faturaAtual ? creditos.porFatura.get(faturaAtual.id) : undefined;
+  const valorPagoFaturaAtualCentavos = atual?.pago ?? 0;
 
   const parcelasFuturasCentavos = parcelasAtivas
     .filter((p) => p.competencia > competenciaAtual)
     .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
-
-  // Calcula saldo devedor e crédito excedente por fatura para não descontar crédito duas vezes
-  let saldoDevedorTotalFaturas = 0;
-  let creditoTotalCartaoCentavos = 0;
   const faturasIds = new Set(faturasCartao.map((f) => f.id));
-
-  for (const fat of faturasCartao) {
-    const totalFat = parcelasAtivas
-      .filter((p) => p.faturaId === fat.id)
-      .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
-    const pagoFat = pagamentos
-      .filter((pg) => pg.faturaId === fat.id)
-      .reduce((acc, pg) => acc + pg.valorCentavos, 0);
-    if (pagoFat > totalFat) {
-      creditoTotalCartaoCentavos += pagoFat - totalFat;
-    } else {
-      saldoDevedorTotalFaturas += totalFat - pagoFat;
-    }
-  }
-
-  // Inclui parcelas sem fatura correspondente caso existam em cenários isolados
   const parcelasSemFatura = parcelasAtivas
     .filter((p) => !faturasIds.has(p.faturaId))
     .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
-
-  const comprometidoTotalAbertoCentavos = Math.max(
-    0,
-    saldoDevedorTotalFaturas + parcelasSemFatura - creditoTotalCartaoCentavos
-  );
+  const creditoTotalCartaoCentavos = creditos.creditoPorCartao.get(cartao.id) ?? 0;
+  const comprometidoTotalAbertoCentavos =
+    parcelasSemFatura + [...creditos.porFatura.values()].reduce((s, f) => s + f.saldo, 0);
 
   return {
     cartaoId: cartao.id,
     faturaAtualCentavos,
     valorPagoFaturaAtualCentavos,
-    saldoRestanteFaturaAtualCentavos: estadoAtual.saldoRestanteCentavos,
-    creditoExcedenteFaturaAtualCentavos: estadoAtual.creditoExcedenteCentavos,
+    saldoRestanteFaturaAtualCentavos: atual?.saldo ?? faturaAtualCentavos,
+    creditoExcedenteFaturaAtualCentavos: atual?.creditoGerado ?? 0,
+    creditoAplicadoFaturaAtualCentavos: atual?.creditoAplicado ?? 0,
     creditoTotalCartaoCentavos,
     comprometidoTotalAbertoCentavos,
     limiteBancarioDisponivelCentavos:
       cartao.limiteBancarioCentavos - comprometidoTotalAbertoCentavos,
-    limitePessoalDisponivelCentavos:
-      cartao.limitePessoalCentavos - faturaAtualCentavos,
+    limitePessoalDisponivelCentavos: cartao.limitePessoalCentavos - faturaAtualCentavos,
     parcelasFuturasCentavos,
   };
 }
@@ -330,16 +388,19 @@ interface ProjecaoFaturaMensal {
 }
 
 export function calcularCompromissosFuturosCartoes(
+  faturas: Fatura[],
   parcelas: ParcelaCartao[],
+  pagamentos: PagamentoFatura[],
   competenciaInicial: CompetenciaMensal,
   meses = 6
 ): ProjecaoFaturaMensal[] {
+  const { porFatura } = distribuirCreditosFaturas(faturas, parcelas, pagamentos);
   const resultado: ProjecaoFaturaMensal[] = [];
   for (let i = 0; i < meses; i++) {
     const comp = deslocarCompetencia(competenciaInicial, i);
-    const totalCentavos = parcelas
-      .filter((p) => p.competencia === comp)
-      .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
+    const totalCentavos = faturas
+      .filter((f) => f.dataVencimento.startsWith(comp))
+      .reduce((acc, f) => acc + (porFatura.get(f.id)?.saldo ?? 0), 0);
     resultado.push({ competencia: comp, totalCentavos });
   }
   return resultado;

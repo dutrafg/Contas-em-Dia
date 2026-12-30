@@ -173,7 +173,9 @@ describe('Regras financeiras completas (R03–R08)', () => {
       reservasObrigatoriasCentavos: 30000,
       despesasRealizadasCentavos: 50000,
       despesasPrevistasPendentesCentavos: 0,
-      quantidadeDespesasRealizadas: 1,
+      despesasVariaveisRealizadasCentavos: 50000,
+      quantidadeDespesasVariaveisRealizadas: 1,
+      despesasVariaveisPrevistasCentavos: 0,
     });
     expect(projInicioMes.confiavel).toBe(false);
     expect(projInicioMes.projecaoFechamentoDespesasCentavos).toBeNull();

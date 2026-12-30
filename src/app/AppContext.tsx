@@ -1,3 +1,4 @@
+import { aplicarPrivacidade, lerPrivacidade } from '@/services/privacidadeVisual';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   AppContext,
@@ -39,7 +40,31 @@ function aplicarTemaNoDocumento(tema: TemaPreferido): void {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const [ocultarValores, setOcultarValores] = useState(() => {
+    const valor = lerPrivacidade();
+    aplicarPrivacidade(valor);
+    return valor;
+  });
+  const alternarPrivacidade = useCallback(
+    () =>
+      setOcultarValores((atual) => {
+        const novo = !atual;
+        aplicarPrivacidade(novo, true);
+        return novo;
+      }),
+    []
+  );
+  useEffect(() => {
+    const sync = () => {
+      const valor = lerPrivacidade();
+      aplicarPrivacidade(valor);
+      setOcultarValores(valor);
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
   const [destino, setDestino] = useState<DestinoNavegacao>('inicio');
+  const [abaEstatistica, setAbaEstatistica] = useState<'graficos' | 'agenda'>('graficos');
   const [abaRegistros, setAbaRegistros] = useState<AbaRegistros>('despesas');
   const [competencia, setCompetencia] = useState<CompetenciaMensal>(() => {
     const atual = hojeCivil().slice(0, 7);
@@ -180,8 +205,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppContext.Provider
       value={{
         destino,
+        ocultarValores,
+        alternarPrivacidade,
         setDestino,
         abaRegistros,
+        abaEstatistica,
+        setAbaEstatistica,
         setAbaRegistros,
         competencia,
         podeVoltarMes,

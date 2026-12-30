@@ -2,6 +2,7 @@ import { alteracaoAtomica } from '@/data/database/alteracaoAtomica';
 import { db, type ContasDatabase } from '@/data/database/schema';
 import {
   DATA_INICIO_EDICAO_2027,
+  hojeCivil,
   obterCompetencia,
   validarDataDentroDaEdicao,
 } from '@/domain/finance/date';
@@ -38,7 +39,11 @@ export async function criarInvestimentoCdb(
   if (!entrada.nome.trim()) {
     throw new RangeError('Nome do investimento é obrigatório.');
   }
-  if (!Number.isFinite(entrada.percentualCdi) || entrada.percentualCdi <= 0 || entrada.percentualCdi > 500) {
+  if (
+    !Number.isFinite(entrada.percentualCdi) ||
+    entrada.percentualCdi <= 0 ||
+    entrada.percentualCdi > 500
+  ) {
     throw new RangeError('Percentual do CDI inválido.');
   }
   if (entrada.dataVencimento && entrada.dataVencimento < entrada.dataInicio) {
@@ -93,7 +98,9 @@ export async function registrarAporte(
     const inv = await database.investimentos.get(entrada.investimentoId);
     if (!inv) throw new Error('Investimento inexistente.');
     if (entrada.data < inv.dataInicio) {
-      throw new RangeError('Data do aporte não pode ser anterior ao início da aplicação.');
+      throw new RangeError(
+        'Data do aporte não pode ser anterior ao início da aplicação.'
+      );
     }
     if (entrada.reservaId && !(await database.reservas.get(entrada.reservaId))) {
       throw new Error('Reserva inexistente.');
@@ -255,7 +262,9 @@ export async function registrarResgate(
     const inv = await database.investimentos.get(entrada.investimentoId);
     if (!inv) throw new Error('Investimento inexistente.');
     if (entrada.data < inv.dataInicio) {
-      throw new RangeError('Data do resgate não pode ser anterior à data de início da aplicação.');
+      throw new RangeError(
+        'Data do resgate não pode ser anterior à data de início da aplicação.'
+      );
     }
 
     const [aportesInv, resgatesInv] = await Promise.all([
@@ -347,7 +356,9 @@ export async function conciliarSaldoBanco(
     const atual = await database.investimentos.get(investimentoId);
     if (!atual) throw new Error('Investimento não encontrado.');
     if (dataSaldoInformado < atual.dataInicio) {
-      throw new RangeError('Data da conciliação não pode ser anterior ao início do investimento.');
+      throw new RangeError(
+        'Data da conciliação não pode ser anterior ao início do investimento.'
+      );
     }
 
     const historicoAnterior = [...(atual.historicoConciliacoes ?? [])];
@@ -400,6 +411,7 @@ export async function registrarRetiradaEmergencia(
     motivo: string;
     categoriaId?: string;
     origemReserva: Emergencia['origemReserva'];
+    transferidaAoCaixa?: boolean;
   },
   database: ContasDatabase = db
 ): Promise<Emergencia> {
@@ -423,6 +435,9 @@ export async function registrarRetiradaEmergencia(
     motivo: entrada.motivo.trim(),
     categoriaId: entrada.categoriaId || undefined,
     origemReserva: entrada.origemReserva,
+    ...(entrada.transferidaAoCaixa && entrada.origemReserva === 'externa_pre_2027'
+      ? { transferidaAoCaixa: true, reposicoesCaixa: [] }
+      : {}),
     criadoEm: agoraIso,
     atualizadoEm: agoraIso,
   };
@@ -441,7 +456,8 @@ export async function registrarRetiradaEmergencia(
 export async function registrarReposicaoEmergencia(
   emergenciaId: string,
   valorRepostoAdicionalCentavos: Centavos,
-  database: ContasDatabase = db
+  database: ContasDatabase = db,
+  dataReposicao = hojeCivil()
 ): Promise<Emergencia> {
   if (
     !Number.isSafeInteger(valorRepostoAdicionalCentavos) ||
@@ -452,8 +468,24 @@ export async function registrarReposicaoEmergencia(
   const atualizada = await alteracaoAtomica(database, async () => {
     const atual = await database.emergencias.get(emergenciaId);
     if (!atual) throw new Error('Registro de emergência não encontrado.');
+    const incremento = Math.min(
+      atual.valorRetiradoCentavos - atual.valorRepostoCentavos,
+      valorRepostoAdicionalCentavos
+    );
+    if (incremento <= 0) return atual;
+    if (atual.transferidaAoCaixa) {
+      validarDataDentroDaEdicao(dataReposicao, atual.dataRetirada);
+    }
     const nova: Emergencia = {
       ...atual,
+      ...(atual.transferidaAoCaixa
+        ? {
+            reposicoesCaixa: [
+              ...(atual.reposicoesCaixa ?? []),
+              { data: dataReposicao, valorCentavos: incremento },
+            ],
+          }
+        : {}),
       valorRepostoCentavos: Math.min(
         atual.valorRetiradoCentavos,
         atual.valorRepostoCentavos + valorRepostoAdicionalCentavos

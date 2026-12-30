@@ -507,6 +507,12 @@ export function validarBackupJson(conteudoJson: string): ResumoValidacaoBackup {
     if (
       obterCompetencia(e.dataRetirada) !== e.competencia ||
       e.valorRepostoCentavos > e.valorRetiradoCentavos ||
+      (e.transferidaAoCaixa &&
+        (e.origemReserva !== 'externa_pre_2027' ||
+          (e.reposicoesCaixa ?? []).some((r) => r.data < e.dataRetirada) ||
+          (e.reposicoesCaixa ?? []).reduce((s, r) => s + r.valorCentavos, 0) !==
+            e.valorRepostoCentavos)) ||
+      (!e.transferidaAoCaixa && (e.reposicoesCaixa?.length ?? 0) > 0) ||
       (e.categoriaId && !idsCategorias.has(e.categoriaId))
     )
       return erro('Reserva de emergência incompatível: ' + e.id);

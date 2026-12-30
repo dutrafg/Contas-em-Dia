@@ -14,12 +14,7 @@ export type OrigemReceita = 'salario' | 'personal' | 'outra';
 export type SituacaoReceita = 'prevista' | 'recebida';
 
 export type FormaPagamento =
-  | 'pix'
-  | 'dinheiro'
-  | 'debito'
-  | 'credito'
-  | 'boleto'
-  | 'transferencia';
+  'pix' | 'dinheiro' | 'debito' | 'credito' | 'boleto' | 'transferencia';
 
 export type SituacaoDespesa = 'prevista' | 'realizada';
 
@@ -261,6 +256,9 @@ export interface Emergencia {
   motivo: string;
   categoriaId?: string;
   origemReserva: 'externa_pre_2027' | 'reserva_2027';
+  /** Somente transferências explícitas de reserva externa afetam o caixa. Legado é informativo. */
+  transferidaAoCaixa?: boolean;
+  reposicoesCaixa?: Array<{ data: DataISO; valorCentavos: Centavos }>;
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -296,6 +294,7 @@ export interface ConfiguracaoSistema {
   dataTaxaCdiManual?: DataISO;
   serieHistoricaCdi?: PontoTaxaCdi[];
   alertasAtivos: boolean;
+  metasAnuaisCentavos?: Record<string, Centavos>;
   lembreteBackupDias?: number;
   ultimoBackupSolicitadoEm?: string;
   atualizadoEm: string;

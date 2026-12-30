@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { formatarDataBR } from '@/domain/finance/date';
 import type { resumirEmergencias } from '@/domain/finance/emergencia';
-import { formatarMoedaBRL } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import type { Centavos, Emergencia } from '@/domain/types/finance';
 
 interface EmergenciaTabProps {
@@ -32,9 +32,9 @@ export function EmergenciaTab({
               Proteção da reserva de emergência
             </h2>
             <p className="mt-1 text-xs text-ink-secondary">
-              Retiradas da reserva anterior a 2027 entram como origem externa, nunca como
-              salário ou receita profissional, e não são duplicadas no patrimônio
-              investido de 2027.
+              Retiradas da reserva externa só movimentam o caixa quando você confirma a
+              transferência. Não contam como receita. Para aplicações já cadastradas,
+              registre o resgate separadamente.
             </p>
           </div>
         </div>
@@ -88,7 +88,11 @@ export function EmergenciaTab({
                     {formatarDataBR(emg.dataRetirada)} ·{' '}
                     {emg.origemReserva === 'externa_pre_2027'
                       ? 'Reserva externa pré-2027'
-                      : 'Reserva 2027'}
+                      : 'Reserva 2027'}{' '}
+                    ·{' '}
+                    {emg.transferidaAoCaixa
+                      ? 'Transferência ao caixa'
+                      : 'Controle informativo'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

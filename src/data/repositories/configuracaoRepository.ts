@@ -24,8 +24,8 @@ export async function atualizarConfiguracao(
       | 'taxaCdiAnualManual'
       | 'dataTaxaCdiManual'
       | 'alertasAtivos'
-    | 'lembreteBackupDias'
-    | 'ultimoBackupSolicitadoEm'
+      | 'lembreteBackupDias'
+      | 'ultimoBackupSolicitadoEm'
       | 'serieHistoricaCdi'
     >
   >,
@@ -70,12 +70,16 @@ async function buscarJsonBcb(
     try {
       const resp = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
       if (resp.status === 429) {
-        ultimoErro = new Error('Limite de requisições do Banco Central atingido (HTTP 429).');
+        ultimoErro = new Error(
+          'Limite de requisições do Banco Central atingido (HTTP 429).'
+        );
         if (tentativa < maxTentativas) continue;
         throw ultimoErro;
       }
       if (!resp.ok) {
-        ultimoErro = new Error(`Serviço público do Banco Central indisponível (HTTP ${resp.status}).`);
+        ultimoErro = new Error(
+          `Serviço público do Banco Central indisponível (HTTP ${resp.status}).`
+        );
         if (resp.status >= 500 && tentativa < maxTentativas) continue;
         throw ultimoErro;
       }
@@ -215,5 +219,35 @@ export async function reinicializarBaseFinanceira(
     }
   });
   await inicializarBancoLocal(database);
+  if (database === db) notificarAlteracaoDados();
+}
+
+/** Atualiza apenas o ano selecionado dentro da mesma transação, preservando outros anos e backups. */
+export async function definirMetaAnual(
+  ano: string,
+  valorCentavos: number,
+  database: ContasDatabase = db
+): Promise<void> {
+  if (
+    !/^20\d{2}$/.test(ano) ||
+    Number(ano) < 2027 ||
+    !Number.isSafeInteger(valorCentavos) ||
+    valorCentavos < 0
+  )
+    throw new Error('Meta anual inválida.');
+  await alteracaoAtomica(database, async () => {
+    const atual = await database.configuracoes.get('principal');
+    if (!atual) throw new Error('Configuração não inicializada.');
+    const novas = { ...atual.metasAnuaisCentavos };
+    if (valorCentavos === 0) delete novas[ano];
+    else novas[ano] = valorCentavos;
+    await database.configuracoes.put(
+      configuracaoSistemaSchema.parse({
+        ...atual,
+        metasAnuaisCentavos: novas,
+        atualizadoEm: new Date().toISOString(),
+      })
+    );
+  });
   if (database === db) notificarAlteracaoDados();
 }

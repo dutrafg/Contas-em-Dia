@@ -1,7 +1,7 @@
 import { Card } from '@/components/ui/Card';
 import { formatarCompetenciaBR } from '@/domain/finance/date';
 import type { ResumoFechamentoMensal } from '@/domain/finance/fechamentoMensal';
-import { formatarMoedaBRL } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 
 interface FechamentoMensalPanelProps {
   fechamento: ResumoFechamentoMensal;
@@ -23,7 +23,8 @@ export function FechamentoMensalPanel({ fechamento }: FechamentoMensalPanelProps
             Fechamento mensal — {formatarCompetenciaBR(fechamento.competencia)}
           </h2>
           <p className="text-xs text-ink-secondary">
-            Resumo consolidado de entradas, saídas, limites, reservas e comparação com o mês anterior.
+            Resumo consolidado de entradas, saídas, limites, reservas e comparação com o
+            mês anterior.
           </p>
         </div>
       </div>
@@ -66,10 +67,17 @@ export function FechamentoMensalPanel({ fechamento }: FechamentoMensalPanelProps
             Aportado: {formatarMoedaBRL(fechamento.aportesMesCentavos)}
           </p>
           <p className="mt-0.5 text-[11px] text-ink-muted">
-            Pendente: {formatarMoedaBRL(fechamento.reservaPendenteCentavos)}
+            Falta investir no mês: {formatarMoedaBRL(fechamento.reservaPendenteCentavos)}
             {fechamento.resgatesMesCentavos > 0
               ? ` · Resgates: ${formatarMoedaBRL(fechamento.resgatesMesCentavos)}`
               : ''}
+            {fechamento.transferenciasEmergenciaCentavos !== 0 && (
+              <>
+                {' '}
+                · Transferências externas:{' '}
+                {formatarMoedaBRL(fechamento.transferenciasEmergenciaCentavos)}
+              </>
+            )}
           </p>
         </div>
       </div>

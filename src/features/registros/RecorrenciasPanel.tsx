@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/useToast';
 import type { Categoria, FormaPagamento, Recorrencia } from '@/domain/types/finance';
-import { formatarMoedaBRL, reaisParaCentavos } from '@/domain/finance/money';
+import { reaisParaCentavos } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 
 export function RecorrenciasPanel({ categorias }: { categorias: Categoria[] }) {
   const { competencia, configuracao } = useApp();
@@ -30,10 +31,13 @@ export function RecorrenciasPanel({ categorias }: { categorias: Categoria[] }) {
   const [dia, setDia] = useState('5');
   const [tipo, setTipo] = useState<'receita' | 'despesa'>('despesa');
   const [categoria, setCategoria] = useState('cat-mercado');
-  const [formaPagamento, setFormaPagamento] = useState<Exclude<FormaPagamento, 'credito'>>('pix');
+  const [formaPagamento, setFormaPagamento] =
+    useState<Exclude<FormaPagamento, 'credito'>>('pix');
   const [origem, setOrigem] = useState<'salario' | 'personal' | 'outra'>('salario');
   const [fim, setFim] = useState('');
-  const [previaFuturas, setPreviaFuturas] = useState<PreviaEdicaoRecorrencia | null>(null);
+  const [previaFuturas, setPreviaFuturas] = useState<PreviaEdicaoRecorrencia | null>(
+    null
+  );
   const [atualizarPrevistas, setAtualizarPrevistas] = useState(false);
 
   useEffect(() => {
@@ -127,9 +131,7 @@ export function RecorrenciasPanel({ categorias }: { categorias: Categoria[] }) {
             className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-2"
           >
             <span className="text-sm text-ink-primary">
-              {r.descricao}
-              {' '}·{' '}
-              {formatarMoedaBRL(r.valorCentavos)} · dia {r.diaMes} ·{' '}
+              {r.descricao} · {formatarMoedaBRL(r.valorCentavos)} · dia {r.diaMes} ·{' '}
               {r.ativa ? 'Ativa' : 'Encerrada'}
             </span>
             <div className="flex flex-wrap gap-2">
@@ -142,7 +144,9 @@ export function RecorrenciasPanel({ categorias }: { categorias: Categoria[] }) {
                 onClick={async () => {
                   if (
                     window.confirm(
-                      r.ativa ? 'Encerrar as ocorrências futuras?' : 'Reativar recorrência?'
+                      r.ativa
+                        ? 'Encerrar as ocorrências futuras?'
+                        : 'Reativar recorrência?'
                     )
                   ) {
                     await salvarRecorrencia({ ...r, ativa: !r.ativa }, r.id);
@@ -232,7 +236,8 @@ export function RecorrenciasPanel({ categorias }: { categorias: Categoria[] }) {
                 <option value="transferencia">Transferência</option>
               </Select>
               <p className="text-xs text-ink-muted">
-                Cartão de crédito recorrente não é suportado aqui; use a aba Cartões para manter o ciclo de fatura íntegro.
+                Cartão de crédito recorrente não é suportado aqui; use a aba Cartões para
+                manter o ciclo de fatura íntegro.
               </p>
             </>
           ) : (
@@ -263,7 +268,10 @@ export function RecorrenciasPanel({ categorias }: { categorias: Categoria[] }) {
                 className="mt-0.5"
               />
               <span>
-                Atualizar também {previaFuturas.quantidade} ocorrência(s) prevista(s) já gerada(s) a partir de {competencia} ({previaFuturas.competencias.join(', ')}). Pagamentos e recebimentos já confirmados nunca são alterados.
+                Atualizar também {previaFuturas.quantidade} ocorrência(s) prevista(s) já
+                gerada(s) a partir de {competencia} (
+                {previaFuturas.competencias.join(', ')}). Pagamentos e recebimentos já
+                confirmados nunca são alterados.
               </span>
             </label>
           )}

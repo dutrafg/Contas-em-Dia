@@ -1,4 +1,9 @@
-import type { Centavos, CompetenciaMensal, Emergencia } from '@/domain/types/finance';
+import type {
+  Centavos,
+  CompetenciaMensal,
+  DataISO,
+  Emergencia,
+} from '@/domain/types/finance';
 
 interface ResumoEmergencia {
   retiradasMes: number;
@@ -6,7 +11,11 @@ interface ResumoEmergencia {
   totalUtilizadoCentavos: Centavos;
   totalRepostoCentavos: Centavos;
   valorPendenteReposicaoCentavos: Centavos;
-  principaisMotivos: Array<{ motivo: string; quantidade: number; totalCentavos: Centavos }>;
+  principaisMotivos: Array<{
+    motivo: string;
+    quantidade: number;
+    totalCentavos: Centavos;
+  }>;
 }
 
 /**
@@ -55,4 +64,23 @@ export function resumirEmergencias(
     ),
     principaisMotivos,
   };
+}
+
+/** Transferências declaradas da reserva externa, sem gerar receita nem aporte artificial. */
+export function movimentacaoCaixaEmergencia(
+  emergencias: Emergencia[],
+  inicio: DataISO,
+  fim: DataISO
+) {
+  let entradas = 0;
+  let saidas = 0;
+  for (const e of emergencias) {
+    if (e.origemReserva !== 'externa_pre_2027' || !e.transferidaAoCaixa) continue;
+    if (e.dataRetirada >= inicio && e.dataRetirada <= fim)
+      entradas += e.valorRetiradoCentavos;
+    for (const r of e.reposicoesCaixa ?? []) {
+      if (r.data >= inicio && r.data <= fim) saidas += r.valorCentavos;
+    }
+  }
+  return { entradas, saidas, liquido: entradas - saidas };
 }

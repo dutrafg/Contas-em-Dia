@@ -43,12 +43,22 @@ describe('R26 — Cartões e faturas: ciclo vs pagamento, atraso, crédito e cal
     expect(vencida.situacaoPersistida).toBe('fechada');
 
     // Pagamento parcial antes do vencimento vs após vencimento
-    const parcialEmDia = avaliarCicloESituacaoFatura(fatura, 50_000, 20_000, '2027-01-15');
+    const parcialEmDia = avaliarCicloESituacaoFatura(
+      fatura,
+      50_000,
+      20_000,
+      '2027-01-15'
+    );
     expect(parcialEmDia.situacaoPagamento).toBe('parcial');
     expect(parcialEmDia.emAtraso).toBe(false);
     expect(parcialEmDia.saldoRestanteCentavos).toBe(30_000);
 
-    const parcialVencida = avaliarCicloESituacaoFatura(fatura, 50_000, 20_000, '2027-01-20');
+    const parcialVencida = avaliarCicloESituacaoFatura(
+      fatura,
+      50_000,
+      20_000,
+      '2027-01-20'
+    );
     expect(parcialVencida.situacaoPagamento).toBe('vencida');
     expect(parcialVencida.emAtraso).toBe(true);
     expect(parcialVencida.situacaoPersistida).toBe('parcial');
@@ -135,14 +145,14 @@ describe('R26 — Cartões e faturas: ciclo vs pagamento, atraso, crédito e cal
       expect(fatJanDepois.situacao).toBe('paga');
       expect(fatJanDepois.creditoExcedenteCentavos).toBe(35_000);
 
-      // Nova compra em janeiro com fatura 2027-01 já paga não reabre fatura paga -> rola para 2027-02
+      // Nova compra após fechamento de janeiro entra em fevereiro.
       const { compra: compra2, parcelas: parcelas2 } = await registrarCompraCartao(
         {
           cartaoId: cartao.id,
           descricao: 'Monitor',
           valorTotalCentavos: 60_000,
           quantidadeParcelas: 3,
-          dataCompra: '2027-01-08',
+          dataCompra: '2027-01-11',
           categoriaId: categorias[0]!.id,
         },
         db
@@ -160,7 +170,9 @@ describe('R26 — Cartões e faturas: ciclo vs pagamento, atraso, crédito e cal
       );
       expect(resumoFev.faturaAtualCentavos).toBe(60_000);
       expect(resumoFev.parcelasFuturasCentavos).toBe(0);
-      expect(resumoFev.creditoTotalCartaoCentavos).toBe(35_000);
+      expect(resumoFev.creditoAplicadoFaturaAtualCentavos).toBe(35_000);
+      expect(resumoFev.creditoTotalCartaoCentavos).toBe(0);
+      expect(resumoFev.saldoRestanteFaturaAtualCentavos).toBe(25_000);
       expect(resumoFev.comprometidoTotalAbertoCentavos).toBe(25_000);
     } finally {
       await db.delete();

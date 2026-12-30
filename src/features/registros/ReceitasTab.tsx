@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { formatarDataBR } from '@/domain/finance/date';
-import { formatarMoedaBRL } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import type { Centavos, Receita } from '@/domain/types/finance';
 
 interface ResumoReceitasView {

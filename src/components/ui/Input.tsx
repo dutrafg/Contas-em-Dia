@@ -6,14 +6,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
 }
 
-export function Input({
-  label,
-  hint,
-  error,
-  id,
-  className = '',
-  ...rest
-}: InputProps) {
+export function Input({ label, hint, error, id, className = '', ...rest }: InputProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
 
@@ -24,6 +17,9 @@ export function Input({
       </label>
       <input
         id={fieldId}
+        data-financeiro={
+          /R\$|valor|limite|saldo|aporte/i.test(label) ? 'true' : undefined
+        }
         aria-invalid={Boolean(error)}
         className={`min-h-[44px] w-full rounded-control border bg-surface-canvas px-3 text-sm text-ink-primary placeholder:text-ink-muted transition-colors ${
           error ? 'border-semantic-danger' : 'border-line-subtle focus:border-accent'

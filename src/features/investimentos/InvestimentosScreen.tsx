@@ -28,13 +28,14 @@ import {
 import { resumirEmergencias } from '@/domain/finance/emergencia';
 import { calcularPosicaoCdb } from '@/domain/finance/investimentos';
 import {
-  formatarMoedaBRL,
   reaisParaCentavos,
   tentarConverterReaisParaCentavos,
 } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import { resumirReceitasCompetencia } from '@/domain/finance/receitas';
 import type { Emergencia } from '@/domain/types/finance';
 import { EmergenciaTab } from '@/features/investimentos/EmergenciaTab';
+import { PlanejamentoInvestimento } from './PlanejamentoInvestimento';
 import { ReservasTab } from '@/features/investimentos/ReservasTab';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
@@ -78,6 +79,7 @@ export function InvestimentosScreen() {
   );
 
   const [emgData, setEmgData] = useState(() => dataPadraoCompetencia(competencia));
+  const [emgTransfere, setEmgTransfere] = useState(false);
   const [emgValor, setEmgValor] = useState('');
   const [emgMotivo, setEmgMotivo] = useState('');
   const [emgOrigem, setEmgOrigem] =
@@ -308,10 +310,12 @@ export function InvestimentosScreen() {
         valorRetiradoCentavos: reaisParaCentavos(emgValor),
         motivo: emgMotivo,
         origemReserva: emgOrigem,
+        transferidaAoCaixa: emgOrigem === 'externa_pre_2027' && emgTransfere,
       });
       setModalEmergencia(false);
       setEmgValor('');
       setEmgMotivo('');
+      setEmgTransfere(false);
       notificar(
         'Retirada da reserva de emergência registrada (sem contar como receita).',
         'info'
@@ -371,6 +375,7 @@ export function InvestimentosScreen() {
         </div>
       </div>
 
+      {aba === 'reservas' && <PlanejamentoInvestimento />}
       {/* ABA CDB BANCO INTER */}
       {aba === 'cdb' && (
         <div className="space-y-4">
@@ -403,21 +408,16 @@ export function InvestimentosScreen() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-control bg-surface-canvas px-3 py-2">
-                  <p className="text-[11px] text-ink-muted">Total aportado</p>
+                  <p className="text-[11px] text-ink-muted">Aportado no mês</p>
                   <p className="tabular-money text-sm font-semibold text-ink-primary">
-                    {formatarMoedaBRL(totalAportadoCdb)}
+                    {formatarMoedaBRL(resumoReservasMes.aportesRealizadosCentavos)}
                   </p>
                 </div>
+
                 <div className="rounded-control bg-surface-canvas px-3 py-2">
-                  <p className="text-[11px] text-ink-muted">Rendimento estimado</p>
-                  <p className="tabular-money text-sm font-semibold text-semantic-positive">
-                    +{formatarMoedaBRL(rendimentoBrutoTotal)}
-                  </p>
-                </div>
-                <div className="rounded-control bg-surface-canvas px-3 py-2">
-                  <p className="text-[11px] text-ink-muted">Reserva pendente</p>
+                  <p className="text-[11px] text-ink-muted">Falta investir no mês</p>
                   <p className="tabular-money text-sm font-semibold text-accent">
                     {formatarMoedaBRL(resumoReservasMes.reservaPendenteCentavos)}
                   </p>
@@ -425,6 +425,15 @@ export function InvestimentosScreen() {
               </div>
             </div>
 
+            <details className="mt-3 border-t border-line-subtle pt-3">
+              <summary className="cursor-pointer text-sm font-medium">
+                Ver detalhes do patrimônio
+              </summary>
+              <p className="mt-2 text-sm">
+                Total aportado: {formatarMoedaBRL(totalAportadoCdb)} · Rendimento
+                estimado: {formatarMoedaBRL(rendimentoBrutoTotal)}
+              </p>
+            </details>
             <details className="mt-4 border-t border-line-subtle pt-3">
               <summary className="cursor-pointer text-xs font-medium text-ink-secondary hover:text-ink-primary">
                 Configurar taxa CDI e sincronização com o Banco Central
@@ -478,6 +487,7 @@ export function InvestimentosScreen() {
             </details>
           </Card>
 
+          <PlanejamentoInvestimento />
           {posicoes.length === 0 ? (
             <EmptyState
               icone={<Landmark className="h-6 w-6" aria-hidden="true" />}
@@ -533,7 +543,7 @@ export function InvestimentosScreen() {
                   )}
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-control bg-surface-canvas p-2.5">
-                      <p className="text-ink-muted">Total aportado</p>
+                      <p className="text-ink-muted">Aportado no mês</p>
                       <p className="tabular-money mt-0.5 font-semibold text-ink-primary">
                         {formatarMoedaBRL(posicao.totalAportadoCentavos)}
                       </p>
@@ -569,7 +579,7 @@ export function InvestimentosScreen() {
                         setModalConciliar(investimento.id);
                       }}
                     >
-                      Conciliar saldo com Banco Inter
+                      Atualizar saldo do banco
                     </Button>
                   </div>
                 </Card>
@@ -598,8 +608,20 @@ export function InvestimentosScreen() {
           emergencias={dados.emergencias}
           resumoEmergencia={resumoEmergencia}
           onReporIntegral={async (emergenciaId, pendente) => {
-            await registrarReposicaoEmergencia(emergenciaId, pendente);
-            notificar('Reposição integral registrada.', 'success');
+            try {
+              await registrarReposicaoEmergencia(
+                emergenciaId,
+                pendente,
+                undefined,
+                dataPadraoCompetencia(competencia)
+              );
+              notificar('Reposição integral registrada.', 'success');
+            } catch (e) {
+              notificar(
+                e instanceof Error ? e.message : 'Falha ao registrar reposição.',
+                'error'
+              );
+            }
           }}
         />
       )}
@@ -747,10 +769,14 @@ export function InvestimentosScreen() {
 
       <Modal
         aberto={Boolean(modalConciliar)}
-        titulo="Conciliar saldo real com Banco Inter"
+        titulo="Atualizar saldo real do Banco Inter"
         onFechar={() => setModalConciliar(null)}
       >
         <form onSubmit={salvarConciliacao} className="space-y-3">
+          <p className="text-xs text-ink-secondary">
+            Para patrimônio que já existia antes de 2027, informe o saldo do banco aqui.
+            Não registre como aporte ou receita de 2027.
+          </p>
           <Input
             label="Data do saldo confirmado"
             type="date"
@@ -827,6 +853,22 @@ export function InvestimentosScreen() {
             <option value="externa_pre_2027">Reserva externa (anterior a 2027)</option>
             <option value="reserva_2027">Reserva acumulada em 2027</option>
           </Select>
+          {emgOrigem === 'externa_pre_2027' ? (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={emgTransfere}
+                onChange={(e) => setEmgTransfere(e.target.checked)}
+              />
+              Transferi este valor para o caixa acompanhado pelo aplicativo (não conta
+              como receita). A reposição também sai desse caixa.
+            </label>
+          ) : (
+            <p className="text-xs text-ink-secondary">
+              Este registro acompanha a emergência. Para dinheiro vindo de um CDB já
+              cadastrado, registre o resgate; não duplique a entrada.
+            </p>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setModalEmergencia(false)}>
               Cancelar

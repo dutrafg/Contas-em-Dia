@@ -90,7 +90,9 @@ describe('R19 — corte temporal e fluxo de caixa', () => {
         reservasObrigatoriasCentavos: 0,
         despesasRealizadasCentavos: 60000,
         despesasPrevistasPendentesCentavos: 0,
-        quantidadeDespesasRealizadas: 2,
+        despesasVariaveisRealizadasCentavos: 60000,
+        quantidadeDespesasVariaveisRealizadas: 2,
+        despesasVariaveisPrevistasCentavos: 0,
       }).projecaoFechamentoDespesasCentavos
     ).toBe(71538);
   });

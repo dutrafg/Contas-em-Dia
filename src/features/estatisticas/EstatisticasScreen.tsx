@@ -1,5 +1,13 @@
+import { gerarRelatorioMensal } from '@/domain/finance/relatorioMensal';
+import { resumirOrcamentos } from '@/domain/finance/orcamentos';
+import { calcularMetaInvestimento } from '@/domain/finance/metas';
+import { calcularPosicaoCdb } from '@/domain/finance/investimentos';
+import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/useToast';
 import { useMemo, useState } from 'react';
-import { BarChart3, CalendarDays } from 'lucide-react';
+import { ComparacoesPanel } from './ComparacoesPanel';
+import { AgendaFinanceiraPanel } from './AgendaFinanceiraPanel';
+import { BarChart3 } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -19,14 +27,14 @@ import { useApp } from '@/app/useApp';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { formatarDataBR, referenciaCompetencia } from '@/domain/finance/date';
+import { referenciaCompetencia } from '@/domain/finance/date';
 import {
   calcularEstatisticasMes,
   montarAgendaMensal,
   type VisaoFinanceira,
 } from '@/domain/finance/estatisticas';
 import { calcularFechamentoMensal } from '@/domain/finance/fechamentoMensal';
-import { formatarMoedaBRL } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import { FechamentoMensalPanel } from '@/features/estatisticas/FechamentoMensalPanel';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
@@ -35,9 +43,15 @@ function formatarReaisEixo(centavos: number): string {
 }
 
 export default function EstatisticasScreen() {
-  const { competencia } = useApp();
+  const {
+    competencia,
+    configuracao,
+    ocultarValores,
+    abaEstatistica: aba,
+    setAbaEstatistica: setAba,
+  } = useApp();
   const dados = useDadosFinanceiros();
-  const [aba, setAba] = useState<'graficos' | 'agenda'>('graficos');
+  const { notificar } = useToast();
   const [visao, setVisao] = useState<VisaoFinanceira>('competencia_mensal');
 
   const dataHoje = referenciaCompetencia(competencia);
@@ -80,7 +94,8 @@ export default function EstatisticasScreen() {
         dados.despesas,
         dados.faturas,
         dados.parcelasCartao,
-        dados.pagamentosFatura
+        dados.pagamentosFatura,
+        dados.comprasCartao
       ),
     [
       competencia,
@@ -90,6 +105,7 @@ export default function EstatisticasScreen() {
       dados.faturas,
       dados.parcelasCartao,
       dados.pagamentosFatura,
+      dados.comprasCartao,
     ]
   );
 
@@ -111,12 +127,76 @@ export default function EstatisticasScreen() {
         reservas: dados.reservas,
         aportes: dados.aportes,
         resgates: dados.resgates,
+        emergencias: dados.emergencias,
       }),
     [competencia, dados]
   );
 
+  function abrirRelatorio() {
+    if (ocultarValores) return;
+    const patrimonio = dados.investimentos.reduce(
+      (s, inv) =>
+        s +
+        calcularPosicaoCdb(
+          inv,
+          dados.aportes,
+          dados.resgates,
+          {
+            taxaCdiAnualConstante: configuracao?.taxaCdiAnualManual,
+            serieHistoricaCdi: configuracao?.serieHistoricaCdi,
+          },
+          dataHoje
+        ).patrimonioConsideradoCentavos,
+      0
+    );
+    const em = dados.emergencias.filter(
+      (e) => e.competencia === competencia && e.dataRetirada <= dataHoje
+    );
+    const html = gerarRelatorioMensal({
+      fechamento,
+      orcamentos: resumirOrcamentos(
+        dados.categorias,
+        dados.despesas,
+        dados.orcamentos,
+        competencia,
+        dataHoje
+      ),
+      meta: calcularMetaInvestimento(
+        dados.receitas,
+        dados.aportes,
+        competencia,
+        dataHoje
+      ),
+      patrimonio,
+      retiradas: em.reduce((s, e) => s + e.valorRetiradoCentavos, 0),
+      reposicoes: em.reduce((s, e) => s + e.valorRepostoCentavos, 0),
+      ref: dataHoje,
+    });
+    const janela = window.open('', '_blank');
+    if (!janela) {
+      notificar('Permita abrir a janela de impressão.', 'error');
+      return;
+    }
+    janela.opener = null;
+    janela.document.open();
+    janela.document.write(html);
+    janela.document.close();
+  }
+
   return (
     <div className="space-y-5">
+      <div className="flex justify-end">
+        <Button
+          variant="secondary"
+          disabled={ocultarValores}
+          title={
+            ocultarValores ? 'Mostre os valores antes de gerar o relatório' : undefined
+          }
+          onClick={abrirRelatorio}
+        >
+          Relatório mensal PDF
+        </Button>
+      </div>
       <FechamentoMensalPanel fechamento={fechamento} />
       <div className="inline-flex rounded-control border border-line-subtle bg-surface-primary p-1">
         <button
@@ -145,6 +225,14 @@ export default function EstatisticasScreen() {
 
       {aba === 'graficos' && (
         <div className="space-y-5">
+          <details className="rounded-card border border-line-subtle bg-surface-primary p-3">
+            <summary className="cursor-pointer font-medium text-sm">
+              Comparações e análises
+            </summary>
+            <div className="mt-3">
+              <ComparacoesPanel />
+            </div>
+          </details>
           {/* Seletor explícito de visão financeira (B11) e separação de previstas (B10) */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line-subtle bg-surface-primary p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -208,7 +296,13 @@ export default function EstatisticasScreen() {
             </Card>
           </div>
 
-          {!temDadosSerie && stats.porCategoria.length === 0 ? (
+          {ocultarValores ? (
+            <Card>
+              <p className="text-sm text-ink-muted">
+                Gráficos ocultos enquanto a privacidade visual está ativa.
+              </p>
+            </Card>
+          ) : !temDadosSerie && stats.porCategoria.length === 0 ? (
             <EmptyState
               icone={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
               titulo="Sem dados financeiros para gráficos"
@@ -350,12 +444,24 @@ export default function EstatisticasScreen() {
                       <tbody className="divide-y divide-line-subtle tabular-money">
                         {stats.serie6Meses.map((s) => (
                           <tr key={s.competencia}>
-                            <td className="py-1.5 pr-3 font-medium text-ink-primary">{s.rotulo}</td>
-                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.receitasCentavos)}</td>
-                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.despesasCentavos)}</td>
-                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.mercadoCentavos)}</td>
-                            <td className="py-1.5 pr-3 text-right">{formatarMoedaBRL(s.cartoesCentavos)}</td>
-                            <td className="py-1.5 text-right">{formatarMoedaBRL(s.aportesCentavos)}</td>
+                            <td className="py-1.5 pr-3 font-medium text-ink-primary">
+                              {s.rotulo}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right">
+                              {formatarMoedaBRL(s.receitasCentavos)}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right">
+                              {formatarMoedaBRL(s.despesasCentavos)}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right">
+                              {formatarMoedaBRL(s.mercadoCentavos)}
+                            </td>
+                            <td className="py-1.5 pr-3 text-right">
+                              {formatarMoedaBRL(s.cartoesCentavos)}
+                            </td>
+                            <td className="py-1.5 text-right">
+                              {formatarMoedaBRL(s.aportesCentavos)}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -415,51 +521,7 @@ export default function EstatisticasScreen() {
         </div>
       )}
 
-      {aba === 'agenda' && (
-        <Card>
-          <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-accent" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-ink-primary">
-              Agenda financeira ({competencia})
-            </h2>
-          </div>
-          {agenda.length === 0 ? (
-            <p className="mt-4 text-sm text-ink-muted">
-              Nenhum compromisso, receita ou fatura nesta competência.
-            </p>
-          ) : (
-            <ul className="mt-4 divide-y divide-line-subtle">
-              {agenda.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                >
-                  <div>
-                    <p className="font-medium text-ink-primary">{item.titulo}</p>
-                    <p className="text-xs text-ink-muted">{formatarDataBR(item.data)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="tabular-money font-semibold text-ink-primary">
-                      {formatarMoedaBRL(item.valorCentavos)}
-                    </span>
-                    <Badge
-                      tone={
-                        item.status === 'pago' || item.status === 'recebido'
-                          ? 'positive'
-                          : item.status === 'atrasado'
-                            ? 'danger'
-                            : 'warning'
-                      }
-                    >
-                      {item.status}
-                    </Badge>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      )}
+      {aba === 'agenda' && <AgendaFinanceiraPanel agenda={agenda} />}
     </div>
   );
 }

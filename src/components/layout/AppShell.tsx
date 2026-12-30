@@ -6,6 +6,8 @@ import {
   ChevronRight,
   CreditCard,
   Home,
+  Eye,
+  EyeOff,
   ListChecks,
   PanelLeftClose,
   PanelLeftOpen,
@@ -47,6 +49,8 @@ const TITULOS_DESTINO: Record<DestinoNavegacao, string> = {
 export function AppShell({ children }: { children: ReactNode }) {
   const {
     destino,
+    ocultarValores,
+    alternarPrivacidade,
     setDestino,
     abaRegistros,
     competencia,
@@ -174,14 +178,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Coluna principal aproveitando toda a largura disponível em telas maiores */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="safe-top sticky top-0 z-20 border-b border-line-subtle bg-surface-primary/95 backdrop-blur-sm">
-          <div className="flex min-h-[var(--header-height)] items-center justify-between gap-1.5 px-2.5 sm:px-4 md:px-6">
+          <div className="flex min-h-[var(--header-height)] items-center justify-between gap-1 px-2 sm:px-4 md:px-6">
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-semibold tracking-tight text-ink-primary">
+              <h1 className="text-base sm:text-lg font-semibold tracking-tight break-words text-ink-primary">
                 {TITULOS_DESTINO[destino]}
               </h1>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               {destino !== 'configuracoes' && (
                 <div
                   className="flex items-center rounded-pill border border-line-subtle bg-surface-canvas px-1"
@@ -197,7 +201,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         ? 'Mês anterior'
                         : 'Início do acompanhamento financeiro: janeiro de 2027'
                     }
-                    className={`flex h-11 w-9 sm:w-11 items-center justify-center rounded-pill transition-colors ${
+                    className={`flex h-11 w-8 sm:w-11 items-center justify-center rounded-pill transition-colors ${
                       podeVoltarMes
                         ? 'text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary'
                         : 'cursor-not-allowed text-ink-muted/40'
@@ -205,20 +209,48 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   </button>
-                  <span className="min-w-0 w-[82px] sm:w-[126px] px-0.5 text-center text-xs font-medium text-ink-primary sm:text-sm">
-                    {formatarCompetenciaBR(competencia)}
+                  <span className="min-w-0 w-[60px] sm:w-[126px] px-0.5 text-center text-xs font-medium text-ink-primary sm:text-sm">
+                    <span className="sm:hidden">
+                      {formatarCompetenciaBR(competencia).slice(0, 3)}{' '}
+                      {competencia.slice(0, 4)}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatarCompetenciaBR(competencia)}
+                    </span>
                   </span>
                   <button
                     type="button"
                     onClick={avancarMes}
                     aria-label="Próximo mês"
-                    className="flex h-11 w-9 sm:w-11 items-center justify-center rounded-pill text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary"
+                    className="flex h-11 w-8 sm:w-11 items-center justify-center rounded-pill text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary"
                   >
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               )}
 
+              <button
+                type="button"
+                onClick={alternarPrivacidade}
+                aria-pressed={ocultarValores}
+                aria-label={
+                  ocultarValores
+                    ? 'Mostrar valores financeiros'
+                    : 'Ocultar valores financeiros'
+                }
+                title={
+                  ocultarValores
+                    ? 'Mostrar valores financeiros'
+                    : 'Ocultar valores financeiros'
+                }
+                className="flex h-11 w-9 shrink-0 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-secondary"
+              >
+                {ocultarValores ? (
+                  <EyeOff className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-5 w-5" aria-hidden="true" />
+                )}
+              </button>
               {/* Ação global única em telas maiores; smartphones usam o botão flutuante. */}
               <button
                 type="button"
@@ -236,7 +268,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={() => setDestino('configuracoes')}
                 aria-label="Abrir configurações"
                 aria-current={destino === 'configuracoes' ? 'page' : undefined}
-                className={`flex h-11 w-11 items-center justify-center rounded-control transition-colors md:hidden ${
+                className={`flex h-11 w-9 items-center justify-center rounded-control transition-colors md:hidden ${
                   destino === 'configuracoes'
                     ? 'bg-accent/10 text-accent'
                     : 'text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary'
@@ -305,7 +337,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </header>
 
         {avisos}
-        <main className="flex-1 min-w-0 px-3 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] pt-4 md:px-6 md:pb-8 md:pt-6">
+        <main className="flex-1 min-w-0 w-full max-w-[1160px] mx-auto px-3 pb-[calc(10rem+env(safe-area-inset-bottom,0px))] pt-4 md:px-6 md:pb-8 md:pt-6">
           {children}
         </main>
       </div>
@@ -327,7 +359,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Navegação inferior"
         className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line-subtle bg-surface-primary md:hidden"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-5 gap-0.5 px-1 py-0.5">
           {DESTINOS_PRINCIPAIS.map((item) => {
             const Icone = item.icone;
             const ativo = destino === item.id;
@@ -336,13 +368,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={item.id}
                 type="button"
                 onClick={() => setDestino(item.id)}
+                aria-label={item.rotulo}
                 aria-current={ativo ? 'page' : undefined}
                 className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 py-2 text-[11px] font-medium transition-colors ${
-                  ativo ? 'text-accent' : 'text-ink-secondary'
+                  ativo ? 'text-accent bg-accent/10 font-semibold' : 'text-ink-secondary'
                 }`}
               >
                 <Icone className="h-5 w-5" aria-hidden="true" />
-                <span className="truncate">{item.rotulo}</span>
+                <span className="truncate">
+                  {item.id === 'investimentos' ? 'Investir' : item.rotulo}
+                </span>
               </button>
             );
           })}

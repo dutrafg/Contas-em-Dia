@@ -107,7 +107,7 @@ it('B28: recorrência não duplica, não recria excluída, gera próximo mês e 
   }
 });
 
-it('B09 — parcela deslocada por fatura paga não colapsa as próximas parcelas no mesmo mês', async () => {
+it('B09 — compra retroativa mantém competências originais e não colapsa parcelas', async () => {
   const db = criarBancoIsolado('r20-roll');
   try {
     await inicializarBancoLocal(db);
@@ -147,9 +147,9 @@ it('B09 — parcela deslocada por fatura paga não colapsa as próximas parcelas
       db
     );
     expect(b.parcelas.map((p) => p.competencia)).toEqual([
+      '2027-01',
       '2027-02',
       '2027-03',
-      '2027-04',
     ]);
   } finally {
     await db.delete();

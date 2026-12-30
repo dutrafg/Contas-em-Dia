@@ -1,3 +1,5 @@
+import { normalizarPesquisa, subtotaisRegistros } from '@/domain/finance/visualizacao';
+import { limiteCategoria } from '@/domain/finance/orcamentos';
 import { useMemo, useState } from 'react';
 import { Copy, Pencil, Search, Trash2 } from 'lucide-react';
 import { useApp } from '@/app/useApp';
@@ -34,7 +36,8 @@ import {
   CATEGORIA_MERCADO_ID,
   separarMercadoMes,
 } from '@/domain/finance/mercado';
-import { formatarMoedaBRL, reaisParaCentavos } from '@/domain/finance/money';
+import { reaisParaCentavos } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import { resumirReceitasCompetencia } from '@/domain/finance/receitas';
 import type {
   Despesa,
@@ -43,6 +46,7 @@ import type {
   SituacaoDespesa,
   TipoDespesa,
 } from '@/domain/types/finance';
+import { OrcamentosPanel } from './OrcamentosPanel';
 import { MercadoTab } from '@/features/registros/MercadoTab';
 import { RecorrenciasPanel } from './RecorrenciasPanel';
 import { ReceitasTab } from '@/features/registros/ReceitasTab';
@@ -62,6 +66,7 @@ export function RegistrosScreen() {
   const { notificar } = useToast();
   const dados = useDadosFinanceiros();
 
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [busca, setBusca] = useState('');
   const [buscarTodosMeses, setBuscarTodosMeses] = useState(false);
   const [filtroCategoria, setFiltroCategoria] = useState('todas');
@@ -115,12 +120,14 @@ export function RegistrosScreen() {
         )
         .filter((d) => {
           if (!busca.trim()) return true;
-          const q = busca.toLowerCase();
-          const nomeCat = mapaCategorias.get(d.categoriaId)?.nome.toLowerCase() ?? '';
+          const q = normalizarPesquisa(busca);
+          const nomeCat = normalizarPesquisa(
+            mapaCategorias.get(d.categoriaId)?.nome ?? ''
+          );
           return (
-            d.descricao.toLowerCase().includes(q) ||
+            normalizarPesquisa(d.descricao).includes(q) ||
             nomeCat.includes(q) ||
-            (d.estabelecimento?.toLowerCase().includes(q) ?? false)
+            normalizarPesquisa(d.estabelecimento ?? '').includes(q)
           );
         })
         .sort((a, b) => b.data.localeCompare(a.data)),
@@ -136,6 +143,7 @@ export function RegistrosScreen() {
     ]
   );
 
+  const subtotais = useMemo(() => subtotaisRegistros(despesasMes), [despesasMes]);
   const despesasVisiveis = useMemo(
     () => despesasMes.slice(0, limiteExibicao),
     [despesasMes, limiteExibicao]
@@ -170,10 +178,7 @@ export function RegistrosScreen() {
   );
 
   const limiteMercadoCentavos = useMemo(
-    () =>
-      dados.orcamentos.find(
-        (o) => o.competencia === competencia && o.escopo === 'mercado'
-      )?.limiteCentavos ?? 0,
+    () => limiteCategoria(dados.orcamentos, competencia, CATEGORIA_MERCADO_ID),
     [dados.orcamentos, competencia]
   );
 
@@ -200,9 +205,7 @@ export function RegistrosScreen() {
   const impactoMercado = useMemo(() => {
     if (despCategoria !== CATEGORIA_MERCADO_ID) return null;
     const comp = despData.slice(0, 7);
-    const limite =
-      dados.orcamentos.find((o) => o.competencia === comp && o.escopo === 'mercado')
-        ?.limiteCentavos ?? 0;
+    const limite = limiteCategoria(dados.orcamentos, comp, CATEGORIA_MERCADO_ID);
     if (limite <= 0) return null;
     try {
       const centavos = reaisParaCentavos(despValor || '0');
@@ -322,13 +325,14 @@ export function RegistrosScreen() {
         <div
           role="tablist"
           aria-label="Seções de registros"
-          className="inline-flex rounded-control border border-line-subtle bg-surface-primary p-1"
+          className="grid w-full grid-cols-2 rounded-control border border-line-subtle bg-surface-primary p-1 sm:flex sm:w-auto"
         >
           {(
             [
               { id: 'despesas', rotulo: 'Despesas' },
               { id: 'receitas', rotulo: 'Receitas' },
               { id: 'mercado', rotulo: 'Mercado' },
+              { id: 'orcamentos', rotulo: 'Orçamentos' },
             ] as const
           ).map((item) => (
             <button
@@ -337,7 +341,7 @@ export function RegistrosScreen() {
               role="tab"
               aria-selected={aba === item.id}
               onClick={() => setAba(item.id)}
-              className={`min-h-[38px] rounded-control px-4 text-sm font-medium transition-colors ${
+              className={`min-h-[38px] rounded-control px-4 text-sm font-medium ${
                 aba === item.id
                   ? 'bg-accent text-white'
                   : 'text-ink-secondary hover:text-ink-primary'
@@ -349,75 +353,96 @@ export function RegistrosScreen() {
         </div>
       </div>
 
-      {aba !== 'mercado' && <RecorrenciasPanel categorias={categoriasAtivas} />}
+      {aba === 'orcamentos' && <OrcamentosPanel />}
       {/* ABA DESPESAS */}
       {aba === 'despesas' && (
         <div className="space-y-4">
           <Card className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="relative">
-                <Input
-                  label="Pesquisar descrição, categoria ou estabelecimento"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Ex.: supermercado, farmácia..."
-                />
-              </div>
-              <Select
-                label="Filtrar por categoria"
-                value={filtroCategoria}
-                onChange={(e) => setFiltroCategoria(e.target.value)}
-              >
-                <option value="todas">Todas as categorias</option>
-                {categoriasAtivas.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nome}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-medium text-ink-secondary">
-                <input
-                  type="checkbox"
-                  checked={buscarTodosMeses}
-                  onChange={(e) => setBuscarTodosMeses(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[var(--accent)]"
-                />
-                Buscar em todos os meses
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <select
-                  aria-label="Filtrar por forma de pagamento"
-                  value={filtroForma}
-                  onChange={(e) =>
-                    setFiltroForma(e.target.value as 'todas' | FormaPagamento)
-                  }
-                  className="min-h-[36px] rounded-control border border-line-subtle bg-surface-canvas px-2.5 text-xs text-ink-primary"
+            <button
+              type="button"
+              aria-expanded={filtrosAbertos}
+              onClick={() => setFiltrosAbertos((v) => !v)}
+              className="md:hidden w-full text-left text-sm font-medium"
+            >
+              Filtrar {filtrosAbertos ? '−' : '+'}
+            </button>
+            <div
+              className={filtrosAbertos ? 'space-y-3' : 'hidden md:block md:space-y-3'}
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="relative">
+                  <Input
+                    label="Pesquisar descrição, categoria ou estabelecimento"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Ex.: supermercado, farmácia..."
+                  />
+                </div>
+                <Select
+                  label="Filtrar por categoria"
+                  value={filtroCategoria}
+                  onChange={(e) => setFiltroCategoria(e.target.value)}
                 >
-                  <option value="todas">Todas as formas</option>
-                  {FORMAS_PAGAMENTO.map((fp) => (
-                    <option key={fp.id} value={fp.id}>
-                      {fp.rotulo}
+                  <option value="todas">Todas as categorias</option>
+                  {categoriasAtivas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}
                     </option>
                   ))}
-                </select>
-                <select
-                  aria-label="Filtrar por situação"
-                  value={filtroSituacao}
-                  onChange={(e) =>
-                    setFiltroSituacao(e.target.value as 'todas' | SituacaoDespesa)
-                  }
-                  className="min-h-[36px] rounded-control border border-line-subtle bg-surface-canvas px-2.5 text-xs text-ink-primary"
-                >
-                  <option value="todas">Todas as situações</option>
-                  <option value="realizada">Pagas</option>
-                  <option value="prevista">Previstas</option>
-                </select>
+                </Select>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-medium text-ink-secondary">
+                  <input
+                    type="checkbox"
+                    checked={buscarTodosMeses}
+                    onChange={(e) => setBuscarTodosMeses(e.target.checked)}
+                    className="h-4 w-4 rounded accent-[var(--accent)]"
+                  />
+                  Buscar em todos os meses
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    aria-label="Filtrar por forma de pagamento"
+                    value={filtroForma}
+                    onChange={(e) =>
+                      setFiltroForma(e.target.value as 'todas' | FormaPagamento)
+                    }
+                    className="min-h-[36px] rounded-control border border-line-subtle bg-surface-canvas px-2.5 text-xs text-ink-primary"
+                  >
+                    <option value="todas">Todas as formas</option>
+                    {FORMAS_PAGAMENTO.map((fp) => (
+                      <option key={fp.id} value={fp.id}>
+                        {fp.rotulo}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filtrar por situação"
+                    value={filtroSituacao}
+                    onChange={(e) =>
+                      setFiltroSituacao(e.target.value as 'todas' | SituacaoDespesa)
+                    }
+                    className="min-h-[36px] rounded-control border border-line-subtle bg-surface-canvas px-2.5 text-xs text-ink-primary"
+                  >
+                    <option value="todas">Todas as situações</option>
+                    <option value="realizada">Pagas</option>
+                    <option value="prevista">Previstas</option>
+                  </select>
+                </div>
               </div>
             </div>
           </Card>
 
+          <div className="flex items-center justify-between gap-2 px-1 text-xs text-ink-secondary">
+            <span>
+              {despesasMes.length} {despesasMes.length === 1 ? 'registro' : 'registros'} ·
+              total da seleção (pagos e previstos)
+            </span>
+            <strong className="tabular-money text-sm text-ink-primary">
+              {formatarMoedaBRL(subtotais.total)}
+            </strong>
+          </div>
           {despesasMes.length === 0 ? (
             <EmptyState
               icone={<Search className="h-6 w-6" aria-hidden="true" />}
@@ -427,7 +452,7 @@ export function RegistrosScreen() {
           ) : (
             <div className="space-y-3">
               {despesasAgrupadasPorDia.map(([dia, itensDia]) => {
-                const subtotalDia = itensDia.reduce((acc, d) => acc + d.valorCentavos, 0);
+                const subtotalDia = subtotais.porDia.get(dia) ?? 0;
                 return (
                   <Card key={dia} className="overflow-hidden p-0">
                     <div className="flex items-center justify-between border-b border-line-subtle bg-surface-canvas/70 px-4 py-2 text-xs">
@@ -451,7 +476,22 @@ export function RegistrosScreen() {
                                 <p className="truncate text-sm font-medium text-ink-primary">
                                   {desp.descricao}
                                 </p>
-                                <Badge tone="neutral">{cat?.nome ?? 'Outros'}</Badge>
+                                <Badge tone="neutral">
+                                  <span
+                                    className="inline-block h-2 w-2 rounded-full mr-1"
+                                    style={{
+                                      backgroundColor: cat?.cor ?? 'currentColor',
+                                    }}
+                                    aria-hidden="true"
+                                  />
+                                  {cat?.nome ?? 'Outros'}
+                                </Badge>
+                                {desp.recorrenciaId && (
+                                  <Badge tone="neutral">Recorrente</Badge>
+                                )}
+                                {desp.compraCartaoId && (
+                                  <Badge tone="neutral">Compra no cartão</Badge>
+                                )}
                                 <Badge
                                   tone={
                                     desp.situacao === 'realizada' ? 'info' : 'warning'
@@ -585,6 +625,9 @@ export function RegistrosScreen() {
       )}
 
       {/* Edição de despesa existente; novos registros usam a central. */}
+      {(aba === 'despesas' || aba === 'receitas') && (
+        <RecorrenciasPanel categorias={categoriasAtivas} />
+      )}
       <Modal
         aberto={modalDespesa}
         titulo="Editar despesa"

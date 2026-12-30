@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.0.0-rc.14 — R90 (2026-12-29)
+
+- Projeção limitada ao ritmo variável; compromissos conhecidos e faturas sem duplicação.
+- Fatura pela data de fechamento, crédito de estorno deduzido cronologicamente por cartão e pagamentos reais preservados.
+- Transferência opcional da reserva externa e reposição datada sem receitas artificiais; conciliação do CDB explicada.
+- Dashboard, navegação responsiva, detalhes recolhíveis, filtros e notificações simplificados.
+- D35–D38 e regressões ampliadas; banco de produção v3, metas, CDI, backup e PWA preservados.
+- Homologação física e publicação ainda pendentes.
+
+## 2.0.0-rc.13 — R80
+
+- R71–R79: auditoria Cashew, navegação, painel, lançamento, registros, cartões, metas, trimestre e configurações.
+- R80: regressões e homologação; IndexedDB v3 e motores centrais preservados.
+
+## 2.0.0-rc.12 — R70 (2026-12-29)
+
+- R63: saldo e patrimônio em destaque, meta mensal, orientação inicial compacta e central única preservada.
+- R64: painel de orçamento por categoria, reutilização do mês anterior, mercado com uma única chave.
+- R65: calendário interativo, previsão por compromissos registrados e confirmação com data efetiva.
+- R66: alertas determinísticos de limite, vencimento, reserva e meta.
+- R67: meta anual automática ou nominal por ano, evolução patrimonial e histórico de aportes.
+- R68: comparações equivalentes, compromissos de parcelas futuras e detalhe de gastos.
+- R69: ocultação visual, sugestão histórica, aviso de duplicação, relatório nativo para PDF.
+- R70: verificações reais, correção de identificação de despesa na agenda, contraste e rótulos acessíveis, HTML isolado.
+- Sem publicação. Banco v3, UUIDs, PWA e legado preservados.
+
 ## 2.0.0-rc.11 — R62 (2026-12-28)
 
 - Uma central para receitas, despesas, compras parceladas e aportes, sem atalhos duplicados.
@@ -31,6 +57,7 @@
 - Testes de regressão e diagnóstico ampliados; homologação física ainda necessária.
 
 ## 2.0.0-rc.1 — R02 a R10 (2026-12-27)
+
 - **R02 — Design System e interface:** biblioteca de componentes reutilizáveis (`Button`, `Input`, `Select`, `Badge`, `ProgressBar`, `Modal`, `EmptyState`, `Toast` com ação de desfazer) com áreas de toque >= 44px e contraste WCAG 2.2 AA.
 - **R03 — Receitas e reservas:** motor e tela de receitas (salário, personal trainer com cadastro simplificado de alunos, outras), cálculo automático de 10% e 30% sobre recebimentos confirmados e preservação histórica.
 - **R04 — Despesas, categorias e mercado:** CRUD completo de despesas (criar, editar, duplicar, excluir com desfazer, pesquisar, filtrar), gestão/arquivamento seguro de categorias e seção dedicada de controle de mercado.
@@ -42,6 +69,7 @@
 - **R10 — Homologação e limpeza final:** remoção de exports ociosos (0 itens no Knip), 17/17 testes Vitest aprovados (incluindo carga isolada de 100 / 1.000 / 10.000 registros), build PWA validado e pacote de auditoria independente gerado.
 
 ## 2.0.0-beta.1 — R01 (2026-12-27)
+
 - Fundação técnica, esquema Dexie v1, tokens CSS Variables, navegação responsiva e PWA básica.
 
 ## 2.0.0-rc.3 — R19 a R23 (2026-12-27)

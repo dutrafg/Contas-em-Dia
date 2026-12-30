@@ -18,7 +18,8 @@
   --color-border-strong: 203 203 210;
 
   /* Ação principal (Azul >= 4,68:1 com texto branco) */
-  --color-accent: 0 113 227;
+  --color-accent: 0 100 204;
+  --color-accent-foreground: 0 100 204;
   --color-accent-hover: 0 92 187;
 
   /* Cores semânticas */
@@ -59,7 +60,8 @@
   --color-border-strong: 68 68 78;
 
   /* R32 (A10): azul com contraste >= 4,68:1 com texto branco e >= 3,83:1 em ícones sobre superfície escura */
-  --color-accent: 0 113 227;
+  --color-accent: 0 100 204;
+  --color-accent-foreground: 115 177 255;
   --color-accent-hover: 0 92 187;
 
   --color-positive: 74 222 128;

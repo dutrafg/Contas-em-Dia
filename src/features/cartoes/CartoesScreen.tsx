@@ -25,10 +25,12 @@ import {
 import {
   formatarCompetenciaBR,
   formatarDataBR,
+  hojeCivil,
   referenciaCompetencia,
 } from '@/domain/finance/date';
 import { avaliarLimite } from '@/domain/finance/limites';
-import { formatarMoedaBRL, reaisParaCentavos } from '@/domain/finance/money';
+import { reaisParaCentavos } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 export function CartoesScreen() {
@@ -58,8 +60,15 @@ export function CartoesScreen() {
   );
 
   const compromissosFuturos = useMemo(
-    () => calcularCompromissosFuturosCartoes(dados.parcelasCartao, competencia, 6),
-    [dados.parcelasCartao, competencia]
+    () =>
+      calcularCompromissosFuturosCartoes(
+        dados.faturas,
+        dados.parcelasCartao,
+        dados.pagamentosFatura,
+        competencia,
+        6
+      ),
+    [dados.faturas, dados.parcelasCartao, dados.pagamentosFatura, competencia]
   );
 
   function abrirNovoCartao() {
@@ -219,7 +228,8 @@ export function CartoesScreen() {
                 ? avaliarCicloESituacaoFatura(
                     faturaAtual,
                     resumo.faturaAtualCentavos,
-                    resumo.valorPagoFaturaAtualCentavos,
+                    resumo.valorPagoFaturaAtualCentavos +
+                      resumo.creditoAplicadoFaturaAtualCentavos,
                     referenciaCompetencia(competencia)
                   )
                 : null;
@@ -248,7 +258,7 @@ export function CartoesScreen() {
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-sm">
-                      <span className="text-ink-secondary">Fatura {competencia}</span>
+                      <span className="text-ink-secondary">Fechamento {competencia}</span>
                       <span className="tabular-money font-semibold text-ink-primary">
                         {formatarMoedaBRL(resumo.faturaAtualCentavos)} /{' '}
                         {formatarMoedaBRL(cartao.limitePessoalCentavos)}
@@ -261,6 +271,22 @@ export function CartoesScreen() {
                     />
                   </div>
 
+                  <p className="text-xs text-ink-secondary">
+                    {avPessoal.limiteCentavos > 0 ? (
+                      <>
+                        Limite pessoal{' '}
+                        {avPessoal.restanteCentavos < 0 ? 'excedido em' : 'disponível'}:{' '}
+                        <strong>
+                          {formatarMoedaBRL(Math.abs(avPessoal.restanteCentavos))}
+                        </strong>
+                      </>
+                    ) : (
+                      'Limite pessoal não configurado'
+                    )}
+                    {faturaAtual && (
+                      <> · Vencimento: {formatarDataBR(faturaAtual.dataVencimento)}</>
+                    )}
+                  </p>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-control bg-surface-canvas p-2.5">
                       <p className="text-ink-muted">Limite bancário disponível</p>
@@ -286,13 +312,17 @@ export function CartoesScreen() {
                         <strong className="tabular-money">
                           {formatarMoedaBRL(resumo.valorPagoFaturaAtualCentavos)}
                         </strong>
-                        {resumo.creditoExcedenteFaturaAtualCentavos > 0 && (
+                        {resumo.creditoAplicadoFaturaAtualCentavos > 0 && (
+                          <span>
+                            · Crédito aplicado:{' '}
+                            {formatarMoedaBRL(resumo.creditoAplicadoFaturaAtualCentavos)}
+                          </span>
+                        )}
+                        {resumo.creditoTotalCartaoCentavos > 0 && (
                           <>
-                            {' · '}Crédito:{' '}
+                            {' · '}Crédito disponível no cartão:{' '}
                             <strong className="tabular-money text-semantic-positive">
-                              {formatarMoedaBRL(
-                                resumo.creditoExcedenteFaturaAtualCentavos
-                              )}
+                              {formatarMoedaBRL(resumo.creditoTotalCartaoCentavos)}
                             </strong>
                           </>
                         )}
@@ -314,12 +344,14 @@ export function CartoesScreen() {
                           : avaliacaoFatura.situacaoPagamento === 'paga'
                             ? 'Paga'
                             : avaliacaoFatura.situacaoPagamento === 'credito'
-                              ? 'Crédito excedente'
+                              ? 'Crédito gerado'
                               : avaliacaoFatura.situacaoPagamento === 'parcial'
                                 ? 'Parcial'
-                                : avaliacaoFatura.ciclo === 'fechada'
-                                  ? 'Fechada (a pagar)'
-                                  : 'Em aberto'}
+                                : avaliacaoFatura.situacaoPagamento === 'quitada_zerada'
+                                  ? 'Sem saldo a pagar'
+                                  : avaliacaoFatura.ciclo === 'fechada'
+                                    ? 'Fechada (a pagar)'
+                                    : 'Em aberto'}
                       </Badge>
                     </div>
                   )}
@@ -339,7 +371,9 @@ export function CartoesScreen() {
                               .toFixed(2)
                               .replace('.', ',')
                           );
-                          setPgData(faturaAtual.dataVencimento);
+                          setPgData(
+                            hojeCivil() < '2027-01-01' ? '2027-01-01' : hojeCivil()
+                          );
                         }}
                       >
                         <Wallet className="h-4 w-4" aria-hidden="true" />
@@ -356,7 +390,7 @@ export function CartoesScreen() {
           {/* Compromissos futuros */}
           <Card>
             <h3 className="text-sm font-semibold text-ink-primary">
-              Compromissos de faturas (próximos 6 meses)
+              Faturas a pagar por vencimento (6 meses)
             </h3>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {compromissosFuturos.map((item) => (
@@ -419,7 +453,13 @@ export function CartoesScreen() {
                                   !window.confirm('Confirmar estorno integral da compra?')
                                 )
                                   return;
-                                await estornarCompraCartao(compra.id);
+                                await estornarCompraCartao(
+                                  compra.id,
+                                  undefined,
+                                  hojeCivil() < compra.dataCompra
+                                    ? compra.dataCompra
+                                    : hojeCivil()
+                                );
                                 notificar('Compra estornada.', 'info');
                               }}
                               className="flex h-9 w-9 items-center justify-center rounded-control text-ink-secondary hover:bg-surface-secondary"
@@ -571,7 +611,8 @@ export function CartoesScreen() {
                   <strong>{formatarCompetenciaBR(competencia)}</strong> (fechamento em{' '}
                   {formatarDataBR(exemplo.dataFechamento)}, vencimento em{' '}
                   <strong>{formatarDataBR(exemplo.dataVencimento)}</strong>). Compras após
-                  o dia {df} vão para a fatura seguinte.
+                  o dia {df} vão para a fatura seguinte. A regra inclui o dia do
+                  fechamento; confira o ciclo efetivo no seu banco.
                 </p>
               </div>
             );

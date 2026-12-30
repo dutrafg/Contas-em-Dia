@@ -1,12 +1,16 @@
 import { useMemo } from 'react';
+import { movimentacoesRecentes } from '@/domain/finance/visualizacao';
+import { montarAlertasFinanceiros } from '@/domain/finance/alertas';
+import { resumirEmergencias } from '@/domain/finance/emergencia';
+import { resumirOrcamentos, limiteCategoria } from '@/domain/finance/orcamentos';
+import { calcularMetaInvestimento } from '@/domain/finance/metas';
+import { MetaInvestimentoCard } from '@/features/investimentos/MetaInvestimentoCard';
 import {
   AlertTriangle,
   ArrowDownLeft,
-  CheckCircle2,
   ArrowUpRight,
   CreditCard,
   PiggyBank,
-  ShieldCheck,
   ShoppingCart,
   Wallet,
 } from 'lucide-react';
@@ -15,31 +19,35 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { calcularResumoCartao } from '@/domain/finance/cartoes';
+import { calcularResumoCartao, parcelasAteReferencia } from '@/domain/finance/cartoes';
 import {
   COMPETENCIA_INICIAL_2027,
-  formatarCompetenciaBR,
   formatarDataBR,
   referenciaCompetencia,
   diaDecorridoCompetencia,
+  hojeCivil,
 } from '@/domain/finance/date';
 import { montarAgendaMensal } from '@/domain/finance/estatisticas';
 import { calcularPosicaoCdb } from '@/domain/finance/investimentos';
 import { avaliarLimite } from '@/domain/finance/limites';
 import { verificarLembreteBackup } from '@/domain/finance/fechamentoMensal';
 import { calcularAnaliseMercado, CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
-import { formatarMoedaBRL } from '@/domain/finance/money';
-import { calcularProjecaoMensal } from '@/domain/finance/projecoes';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
+import { calcularHorizonteFinanceiro } from '@/domain/finance/projecoes';
 import { calcularSaldoAte, calcularCompromissosAte } from '@/domain/finance/saldo';
 import { resumirReceitasCompetencia } from '@/domain/finance/receitas';
-import { useToast } from '@/components/ui/useToast';
-import { atualizarDespesa } from '@/data/repositories/despesaRepository';
-import { confirmarRecebimentoReceita } from '@/data/repositories/receitaRepository';
 import { useDadosFinanceiros } from '@/hooks/useDadosFinanceiros';
 
 export function DashboardScreen() {
-  const { competencia, irParaCompetenciaInicial, configuracao, setDestino } = useApp();
-  const { notificar } = useToast();
+  const {
+    competencia,
+    irParaCompetenciaInicial,
+    configuracao,
+    setDestino,
+    setAbaRegistros,
+    setAbaEstatistica,
+    ocultarValores,
+  } = useApp();
   const dados = useDadosFinanceiros();
 
   const dataRef = referenciaCompetencia(competencia);
@@ -99,10 +107,11 @@ export function DashboardScreen() {
       return acc + pos.patrimonioConsideradoCentavos;
     }, 0);
 
-    const limiteMercado =
-      dados.orcamentos.find(
-        (o) => o.competencia === competencia && o.escopo === 'mercado'
-      )?.limiteCentavos ?? 0;
+    const limiteMercado = limiteCategoria(
+      dados.orcamentos,
+      competencia,
+      CATEGORIA_MERCADO_ID
+    );
 
     const mercado = calcularAnaliseMercado(
       despesasMes.filter((d) => d.categoriaId === CATEGORIA_MERCADO_ID),
@@ -112,11 +121,10 @@ export function DashboardScreen() {
     );
 
     const cartoesAtivos = dados.cartoes.filter((c) => !c.arquivado);
-    const comprasHistoricas = new Set(
-      dados.comprasCartao.filter((c) => c.dataCompra <= dataRef).map((c) => c.id)
-    );
-    const parcelasHistoricas = dados.parcelasCartao.filter((p) =>
-      comprasHistoricas.has(p.compraCartaoId)
+    const parcelasHistoricas = parcelasAteReferencia(
+      dados.parcelasCartao,
+      dados.comprasCartao,
+      dataRef
     );
     const pagamentosHistoricos = dados.pagamentosFatura.filter(
       (p) => p.dataPagamento <= dataRef
@@ -140,60 +148,51 @@ export function DashboardScreen() {
     const usandoTetoGlobalCartoes = orcamentoGlobalCartoes !== undefined;
     const avaliacaoCartoes = avaliarLimite(gastoCartoesMes, limitePessoalCartoes);
 
-    const projecao = calcularProjecaoMensal({
-      competencia,
-      diaReferencia: diaRef,
-      receitasConfirmadasCentavos: rec.totalRecebidoCentavos,
-      receitasPrevistasPendentesCentavos: rec.totalPendenteCentavos,
-      reservasObrigatoriasCentavos: rec.reservaObrigatoriaTotalCentavos,
-      despesasRealizadasCentavos,
-      despesasPrevistasPendentesCentavos: compromissosPendentesCentavos,
-      quantidadeDespesasRealizadas: despesasRealizadas.length + pagamentosMes.length,
-      saldoLivreAtualCentavos: saldoAntesCompromissos,
-      reservasPrevistasCentavos: receitasMes
-        .filter((r) => r.situacao === 'prevista')
-        .reduce(
-          (s, r) => s + Math.round((r.valorCentavos * r.percentualReservaAplicado) / 100),
-          0
-        ),
-    });
+    const horizonte = calcularHorizonteFinanceiro(dados, competencia, dataRef);
+    const projecao = horizonte.projecao;
 
-    const proximasContas = montarAgendaMensal(
+    const agenda = montarAgendaMensal(
       competencia,
       dataRef,
       dados.receitas,
       dados.despesas,
       dados.faturas,
       dados.parcelasCartao,
-      dados.pagamentosFatura
-    )
-      .filter((item) => item.status === 'pendente' || item.status === 'atrasado')
+      dados.pagamentosFatura,
+      dados.comprasCartao
+    );
+    const proximasContas = agenda
+      .filter(
+        (item) =>
+          item.tipo !== 'receita' && ['pendente', 'atrasado'].includes(item.status)
+      )
       .slice(0, 4);
-
-    const alertas: string[] = [];
-    if (
-      mercado.avaliacao.estado === 'proximo' ||
-      mercado.avaliacao.estado === 'atingido' ||
-      mercado.avaliacao.estado === 'excedido'
-    ) {
-      alertas.push(
-        `Mercado: ${mercado.avaliacao.rotulo} (${mercado.avaliacao.percentual}%).`
-      );
-    }
-    if (
-      avaliacaoCartoes.estado === 'proximo' ||
-      avaliacaoCartoes.estado === 'atingido' ||
-      avaliacaoCartoes.estado === 'excedido'
-    ) {
-      alertas.push(
-        `Cartões: ${avaliacaoCartoes.rotulo} (${avaliacaoCartoes.percentual}% do limite pessoal).`
-      );
-    }
-    if (rec.reservaPendenteCentavos > 0) {
-      alertas.push(
-        `Reserva pendente de aporte: ${formatarMoedaBRL(rec.reservaPendenteCentavos)}.`
-      );
-    }
+    const meta = calcularMetaInvestimento(
+      dados.receitas,
+      dados.aportes,
+      competencia,
+      dataRef
+    );
+    const alertas = montarAlertasFinanceiros({
+      mercado: mercado.avaliacao,
+      cartoes: avaliacaoCartoes,
+      categorias: resumirOrcamentos(
+        dados.categorias,
+        dados.despesas,
+        dados.orcamentos,
+        competencia,
+        dataRef
+      ),
+      horizonte,
+      meta,
+      agenda,
+      ref: dataRef,
+      encerrado: competencia < hojeCivil().slice(0, 7),
+      reposicao: resumirEmergencias(
+        dados.emergencias.filter((e) => e.dataRetirada <= dataRef),
+        competencia
+      ).valorPendenteReposicaoCentavos,
+    }).filter((a) => a.id !== 'investimento');
 
     return {
       rec,
@@ -209,8 +208,14 @@ export function DashboardScreen() {
       projecao,
       proximasContas,
       alertas,
+      meta,
     };
   }, [dados, competencia, configuracao, dataRef, diaRef]);
+
+  const recentes = useMemo(
+    () => movimentacoesRecentes(dados.receitas, dados.despesas, competencia, dataRef),
+    [dados.receitas, dados.despesas, competencia, dataRef]
+  );
 
   const lembreteBackup = useMemo(
     () =>
@@ -247,9 +252,168 @@ export function DashboardScreen() {
         )}
       </div>
 
+      {/* Destaque: Saldo livre para gastar */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Card className="p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-ink-muted">
+                Saldo livre para gastar
+              </p>
+              <p
+                className={`tabular-money mt-1 text-[32px] font-semibold tracking-tight ${
+                  resumo.saldoLivreCentavos < 0
+                    ? 'text-semantic-danger'
+                    : 'text-ink-primary'
+                }`}
+              >
+                {formatarMoedaBRL(resumo.saldoLivreCentavos)}
+              </p>
+              <p className="mt-1 text-xs text-ink-secondary">
+                Em caixa: {formatarMoedaBRL(resumo.saldoEfetivoCentavos)}
+              </p>
+              <p className="mt-1 text-xs text-ink-secondary">
+                Projeção para o fim do mês:{' '}
+                <span className="tabular-money font-medium text-ink-primary">
+                  {formatarMoedaBRL(resumo.projecao.saldoProjetadoCentavos)}
+                </span>
+              </p>
+              <p className="text-xs text-ink-muted">
+                {resumo.projecao.confiavel
+                  ? 'Estimativa: contas conhecidas e ritmo dos gastos variáveis pagos.'
+                  : resumo.projecao.motivoBaixaConfianca}
+              </p>
+            </div>
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-accent/10 text-accent">
+              <Wallet className="h-5 w-5" aria-hidden="true" />
+            </div>
+          </div>
+          {/* Fluxo de caixa da competência, sem duplicar compras com as faturas. */}
+          <div className="mt-3 grid grid-cols-2 border-t border-line-subtle pt-3">
+            <button
+              type="button"
+              className="min-w-0 text-left pr-2"
+              onClick={() => {
+                setAbaRegistros('receitas');
+                setDestino('registros');
+              }}
+            >
+              <span className="flex items-center gap-1 text-xs text-ink-secondary">
+                <ArrowDownLeft
+                  className="h-4 w-4 text-semantic-positive shrink-0"
+                  aria-hidden="true"
+                />{' '}
+                Receitas recebidas
+              </span>
+              <strong className="block tabular-money mt-1 text-lg">
+                {formatarMoedaBRL(resumo.rec.totalRecebidoCentavos)}
+              </strong>
+              <span className="block text-xs text-ink-muted">
+                Previstas: {formatarMoedaBRL(resumo.rec.totalPendenteCentavos)}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="min-w-0 text-left border-l border-line-subtle pl-3"
+              onClick={() => {
+                setAbaRegistros('despesas');
+                setDestino('registros');
+              }}
+            >
+              <span className="flex items-center gap-1 text-xs text-ink-secondary">
+                <ArrowUpRight
+                  className="h-4 w-4 text-semantic-danger shrink-0"
+                  aria-hidden="true"
+                />{' '}
+                Gastos pagos
+              </span>
+              <strong className="block tabular-money mt-1 text-lg">
+                {formatarMoedaBRL(resumo.despesasRealizadasCentavos)}
+              </strong>
+              <span className="block text-xs text-ink-muted">
+                A pagar: {formatarMoedaBRL(resumo.compromissosPendentesCentavos)}
+              </span>
+            </button>
+          </div>
+          <button
+            type="button"
+            className="mt-2 flex w-full items-center justify-between gap-2 border-t border-line-subtle pt-2 text-sm text-left"
+            onClick={() => setDestino('investimentos')}
+          >
+            <span className="flex items-center gap-1 text-xs text-ink-secondary">
+              <PiggyBank className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />{' '}
+              Reserva pendente total
+            </span>
+            <strong className="tabular-money">
+              {formatarMoedaBRL(resumo.reservaPendenteCentavos)}
+            </strong>
+          </button>
+        </Card>
+        {/* Próximas contas */}
+        <Card>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-ink-primary">Próximas contas</h2>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setAbaEstatistica('agenda');
+                setDestino('estatistica');
+              }}
+            >
+              Ver agenda completa
+            </Button>
+          </div>
+          {resumo.proximasContas.length === 0 ? (
+            <p className="mt-2 text-xs text-ink-muted">
+              Nenhuma conta pendente ou atrasada nesta competência.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-line-subtle">
+              {resumo.proximasContas.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 py-2 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-ink-primary">{item.titulo}</p>
+                    <p className="text-xs text-ink-muted">{formatarDataBR(item.data)}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-money font-semibold text-ink-primary">
+                      {formatarMoedaBRL(item.valorCentavos)}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setAbaEstatistica('agenda');
+                        setDestino('estatistica');
+                      }}
+                    >
+                      Abrir na agenda
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+      <MetaInvestimentoCard
+        meta={resumo.meta}
+        patrimonio={resumo.patrimonioAcumuladoCentavos}
+        onAbrir={() => setDestino('investimentos')}
+      />
       {/* Alertas relevantes */}
       {configuracao?.alertasAtivos && resumo.alertas.length > 0 && (
-        <Card className="border-semantic-warning/40 bg-semantic-warning/5">
+        <Card
+          className={
+            resumo.alertas.every((a) => a.tom === 'positive')
+              ? 'border-semantic-positive/40'
+              : 'border-semantic-warning/40 bg-semantic-warning/5'
+          }
+        >
           <div className="flex items-start gap-2.5">
             <AlertTriangle
               className="mt-0.5 h-4 w-4 shrink-0 text-semantic-warning"
@@ -257,65 +421,25 @@ export function DashboardScreen() {
             />
             <ul className="space-y-1 text-xs font-medium text-ink-primary">
               {resumo.alertas.map((alerta) => (
-                <li key={alerta}>{alerta}</li>
+                <li
+                  key={alerta.id}
+                  className={
+                    alerta.tom === 'positive'
+                      ? 'text-semantic-positive'
+                      : alerta.tom === 'danger'
+                        ? 'text-semantic-danger'
+                        : 'text-ink-primary'
+                  }
+                >
+                  {ocultarValores
+                    ? alerta.texto.replace(/R\$\s*[\d.,]+/g, 'R$ ••••')
+                    : alerta.texto}
+                </li>
               ))}
             </ul>
           </div>
         </Card>
       )}
-
-      {/* Orientação inicial sem atalhos redundantes. */}
-      {dados.despesas.length === 0 && dados.receitas.length === 0 && (
-        <Card className="border-accent/25 bg-accent/5">
-          <h2 className="text-sm font-semibold text-ink-primary">
-            Comece seu controle de 2027
-          </h2>
-          <p className="mt-1 text-xs text-ink-secondary">
-            Use Novo lançamento (+) para registrar receitas e gastos. Tudo fica salvo no
-            dispositivo e funciona offline.
-          </p>
-          <div className="mt-3">
-            <Button size="sm" variant="secondary" onClick={() => setDestino('registros')}>
-              Definir limite de mercado
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {/* Destaque: Saldo livre para gastar */}
-      <Card className="p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-              Saldo livre para gastar
-            </p>
-            <p
-              className={`tabular-money mt-1 text-2xl font-semibold tracking-tight sm:text-4xl ${
-                resumo.saldoLivreCentavos < 0
-                  ? 'text-semantic-danger'
-                  : 'text-ink-primary'
-              }`}
-            >
-              {formatarMoedaBRL(resumo.saldoLivreCentavos)}
-            </p>
-            <p className="mt-1 text-xs text-ink-secondary">
-              Em caixa: {formatarMoedaBRL(resumo.saldoEfetivoCentavos)} ·{' '}
-              {formatarCompetenciaBR(competencia)} · Saldo projetado:{' '}
-              <span className="tabular-money font-medium text-ink-primary">
-                {formatarMoedaBRL(resumo.projecao.saldoProjetadoCentavos)}
-              </span>
-            </p>
-            <p className="text-xs text-ink-muted">
-              {resumo.projecao.confiavel
-                ? 'Projeção linear, limitada pelos compromissos conhecidos.'
-                : resumo.projecao.motivoBaixaConfianca}
-            </p>
-          </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-accent/10 text-accent">
-            <Wallet className="h-5 w-5" aria-hidden="true" />
-          </div>
-        </div>
-      </Card>
 
       {/* Limites prioritários: Mercado e Cartões */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4">
@@ -336,7 +460,9 @@ export function DashboardScreen() {
               {formatarMoedaBRL(resumo.mercado.avaliacao.gastoCentavos)} gastos
             </span>
             <span className="tabular-money">
-              Limite: {formatarMoedaBRL(resumo.mercado.avaliacao.limiteCentavos)}
+              {resumo.mercado.avaliacao.limiteCentavos > 0
+                ? 'Limite: ' + formatarMoedaBRL(resumo.mercado.avaliacao.limiteCentavos)
+                : ''}
             </span>
           </div>
           <ProgressBar
@@ -346,8 +472,14 @@ export function DashboardScreen() {
           />
           {resumo.mercado.avaliacao.limiteCentavos === 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs text-ink-muted">Limite ainda não definido.</span>
-              <Button size="sm" variant="ghost" onClick={() => setDestino('registros')}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setAbaRegistros('mercado');
+                  setDestino('registros');
+                }}
+              >
                 Definir limite
               </Button>
             </div>
@@ -378,7 +510,9 @@ export function DashboardScreen() {
               {formatarMoedaBRL(resumo.avaliacaoCartoes.gastoCentavos)} na fatura
             </span>
             <span className="tabular-money">
-              Limite: {formatarMoedaBRL(resumo.avaliacaoCartoes.limiteCentavos)}
+              {resumo.avaliacaoCartoes.limiteCentavos > 0
+                ? 'Limite: ' + formatarMoedaBRL(resumo.avaliacaoCartoes.limiteCentavos)
+                : ''}
             </span>
           </div>
           <ProgressBar
@@ -388,9 +522,6 @@ export function DashboardScreen() {
           />
           {resumo.avaliacaoCartoes.limiteCentavos === 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs text-ink-muted">
-                Defina um teto mensal para seus cartões.
-              </span>
               <Button size="sm" variant="ghost" onClick={() => setDestino('cartoes')}>
                 Definir limite
               </Button>
@@ -410,98 +541,12 @@ export function DashboardScreen() {
         </Card>
       </div>
 
-      {/* Indicadores clicáveis */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => setDestino('registros')}
-          className="text-left"
-        >
-          <Card className="h-full transition-colors hover:border-line-strong">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-ink-secondary">
-                Receitas recebidas
-              </span>
-              <ArrowDownLeft
-                className="h-4 w-4 text-semantic-positive"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="tabular-money mt-2 text-lg sm:text-2xl font-semibold text-ink-primary">
-              {formatarMoedaBRL(resumo.rec.totalRecebidoCentavos)}
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Previsto pendente: {formatarMoedaBRL(resumo.rec.totalPendenteCentavos)}
-            </p>
-          </Card>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDestino('registros')}
-          className="text-left"
-        >
-          <Card className="h-full transition-colors hover:border-line-strong">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-ink-secondary">Gastos pagos</span>
-              <ArrowUpRight className="h-4 w-4 text-semantic-danger" aria-hidden="true" />
-            </div>
-            <p className="tabular-money mt-2 text-lg sm:text-2xl font-semibold text-ink-primary">
-              {formatarMoedaBRL(resumo.despesasRealizadasCentavos)}
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              A pagar: {formatarMoedaBRL(resumo.compromissosPendentesCentavos)}
-            </p>
-          </Card>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDestino('investimentos')}
-          className="text-left"
-        >
-          <Card className="h-full transition-colors hover:border-line-strong">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-ink-secondary">
-                Reserva pendente
-              </span>
-              <PiggyBank className="h-4 w-4 text-accent" aria-hidden="true" />
-            </div>
-            <p className="tabular-money mt-2 text-lg sm:text-2xl font-semibold text-ink-primary">
-              {formatarMoedaBRL(resumo.reservaPendenteCentavos)}
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              Aportado: {formatarMoedaBRL(resumo.rec.aportesRealizadosCentavos)} ·
-              Pendente: {formatarMoedaBRL(resumo.reservaPendenteCentavos)}
-            </p>
-          </Card>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDestino('investimentos')}
-          className="text-left"
-        >
-          <Card className="h-full transition-colors hover:border-line-strong">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-ink-secondary">
-                Patrimônio acumulado
-              </span>
-              <ShieldCheck
-                className="h-4 w-4 text-semantic-positive"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="tabular-money mt-2 text-lg sm:text-2xl font-semibold text-ink-primary">
-              {formatarMoedaBRL(resumo.patrimonioAcumuladoCentavos)}
-            </p>
-            <p className="mt-1 text-xs text-ink-muted">
-              {configuracao?.instituicaoCdbPadrao ?? 'Banco Inter'} · Edição 2027
-            </p>
-          </Card>
-        </button>
-      </div>
-
+      {dados.despesas.length === 0 && dados.receitas.length === 0 && (
+        <p className="text-xs text-ink-muted">
+          Comece seu controle de 2027 com Novo lançamento (+). Os registros ficam no
+          dispositivo, inclusive offline.
+        </p>
+      )}
       {/* Lembrete periódico de backup (R47) */}
       {lembreteBackup.exibir && (
         <Card className="border-line-strong bg-surface-primary">
@@ -527,86 +572,50 @@ export function DashboardScreen() {
         </Card>
       )}
 
-      {/* Próximas contas */}
-      <Card>
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink-primary">Próximas contas</h2>
-          <Button size="sm" variant="ghost" onClick={() => setDestino('estatistica')}>
-            Ver agenda completa
+      <Card className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">Movimentações recentes</h2>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setAbaRegistros('despesas');
+              setDestino('registros');
+            }}
+          >
+            Ver movimentações
           </Button>
         </div>
-        {resumo.proximasContas.length === 0 ? (
-          <p className="mt-2 text-xs text-ink-muted">
-            Nenhuma conta pendente ou atrasada nesta competência.
+        {recentes.length === 0 ? (
+          <p className="text-xs text-ink-muted">
+            Nenhuma movimentação realizada até o corte.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-line-subtle">
-            {resumo.proximasContas.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-2 py-2 text-sm"
-              >
-                <div>
-                  <p className="font-medium text-ink-primary">{item.titulo}</p>
-                  <p className="text-xs text-ink-muted">{formatarDataBR(item.data)}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="tabular-money font-semibold text-ink-primary">
-                    {formatarMoedaBRL(item.valorCentavos)}
+          <ul className="divide-y divide-line-subtle">
+            {recentes.map((item) => (
+              <li key={item.tipo + item.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAbaRegistros(item.tipo);
+                    setDestino('registros');
+                  }}
+                  className="flex w-full min-h-[44px] items-center justify-between gap-2 py-2 text-left"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">
+                      {item.descricao}
+                    </span>
+                    <span className="text-xs text-ink-muted">
+                      {formatarDataBR(item.data)} ·{' '}
+                      {item.tipo === 'receitas' ? 'Receita' : 'Compra/despesa'}
+                    </span>
                   </span>
-                  {item.tipo === 'despesa' && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={async () => {
-                        const desp = dados.despesas.find(
-                          (d) => `ag-desp-${d.id}` === item.id || d.id === item.id
-                        );
-                        if (!desp) return;
-                        try {
-                          await atualizarDespesa({ ...desp, situacao: 'realizada' });
-                          notificar('Pagamento confirmado.', 'success');
-                        } catch (err: unknown) {
-                          notificar(
-                            err instanceof Error
-                              ? err.message
-                              : 'Erro ao confirmar pagamento.',
-                            'error'
-                          );
-                        }
-                      }}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Pagar
-                    </Button>
-                  )}
-                  {item.tipo === 'receita' && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={async () => {
-                        const rec = dados.receitas.find(
-                          (r) => `ag-rec-${r.id}` === item.id || r.id === item.id
-                        );
-                        if (!rec) return;
-                        try {
-                          await confirmarRecebimentoReceita(rec.id, rec.dataPrevista);
-                          notificar('Recebimento confirmado.', 'success');
-                        } catch (err: unknown) {
-                          notificar(
-                            err instanceof Error
-                              ? err.message
-                              : 'Erro ao confirmar recebimento.',
-                            'error'
-                          );
-                        }
-                      }}
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Receber
-                    </Button>
-                  )}
-                </div>
+                  <strong className="tabular-money shrink-0 text-sm">
+                    {item.tipo === 'receitas' ? '+' : '-'}
+                    {formatarMoedaBRL(item.centavos)}
+                  </strong>
+                </button>
               </li>
             ))}
           </ul>

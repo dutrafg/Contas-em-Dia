@@ -92,7 +92,7 @@ test.describe('R50 — Homologação UX móvel, favoritos, busca global, fechame
     await expect(page.getByRole('link', { name: 'Preferências' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Categorias' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Dados e backups' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Avançado' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Diagnóstico' })).toBeVisible();
 
     await page.getByText(/Avançado — Central de Diagnóstico/).click();
     await expect(

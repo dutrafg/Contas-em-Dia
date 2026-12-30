@@ -79,7 +79,9 @@ export function ConfiguracoesScreen() {
 
   const [backupPendenteJson, setBackupPendenteJson] = useState<string | null>(null);
   const [resumoBackup, setResumoBackup] = useState<ResumoValidacaoBackup | null>(null);
-  const [revisaoConfirmacao, setRevisaoConfirmacao] = useState<number | undefined>(undefined);
+  const [revisaoConfirmacao, setRevisaoConfirmacao] = useState<number | undefined>(
+    undefined
+  );
   const [modalReset, setModalReset] = useState(false);
 
   const temaAtual = configuracao?.tema ?? 'auto';
@@ -88,7 +90,14 @@ export function ConfiguracoesScreen() {
     e.preventDefault();
     const s = Number(percSalario);
     const p = Number(percPersonal);
-    if (!Number.isFinite(s) || !Number.isFinite(p) || s < 0 || s > 100 || p < 0 || p > 100) {
+    if (
+      !Number.isFinite(s) ||
+      !Number.isFinite(p) ||
+      s < 0 ||
+      s > 100 ||
+      p < 0 ||
+      p > 100
+    ) {
       notificar('Informe percentuais entre 0% e 100%.', 'error');
       return;
     }
@@ -150,7 +159,11 @@ export function ConfiguracoesScreen() {
   async function confirmarRestauracao() {
     if (!backupPendenteJson) return;
     try {
-      const { backupPreventivoJson } = await restaurarBackupSeguro(backupPendenteJson, undefined, { revisaoEsperada: revisaoConfirmacao });
+      const { backupPreventivoJson } = await restaurarBackupSeguro(
+        backupPendenteJson,
+        undefined,
+        { revisaoEsperada: revisaoConfirmacao }
+      );
       baixarArquivo(
         backupPreventivoJson,
         `contas-em-dia-preventivo-${Date.now()}.json`,
@@ -174,13 +187,15 @@ export function ConfiguracoesScreen() {
     <div className="space-y-6">
       <nav
         aria-label="Seções de configurações"
-        className="flex flex-wrap gap-2"
+        className="grid grid-cols-1 gap-1 sm:grid-cols-3 lg:grid-cols-6"
       >
         {[
           { href: '#cfg-preferencias', rotulo: 'Preferências' },
           { href: '#cfg-categorias', rotulo: 'Categorias' },
+          { href: '#cfg-regras', rotulo: 'Regras financeiras' },
           { href: '#cfg-dados', rotulo: 'Dados e backups' },
-          { href: '#cfg-avancado', rotulo: 'Avançado' },
+          { href: '#cfg-avancado', rotulo: 'Diagnóstico' },
+          { href: '#cfg-sobre', rotulo: 'Sobre' },
         ].map((sec) => (
           <a
             key={sec.href}
@@ -225,6 +240,7 @@ export function ConfiguracoesScreen() {
         </div>
       </Card>
 
+      <div id="cfg-regras" className="scroll-mt-20" />
       {/* Regras de reserva */}
       <Card>
         <h2 className="text-base font-semibold text-ink-primary">
@@ -329,6 +345,7 @@ export function ConfiguracoesScreen() {
         </div>
       </Card>
 
+      <div id="cfg-dados" className="scroll-mt-20" />
       {/* Backup, restauração e CSV */}
       <Card className="space-y-4">
         <div className="flex items-start gap-3">
@@ -338,7 +355,7 @@ export function ConfiguracoesScreen() {
               Backup, restauração e exportação
             </h2>
             <p className="text-xs text-ink-secondary">
-              IndexedDB v{VERSAO_ESQUEMA_ATUAL} · Persistência:{' '}
+              Armazenamento local:{' '}
               {armazenamentoPersistente === true
                 ? 'Confirmada'
                 : armazenamentoPersistente === false
@@ -354,10 +371,7 @@ export function ConfiguracoesScreen() {
             <Download className="h-4 w-4" aria-hidden="true" />
             Exportar backup JSON
           </Button>
-          <Button
-            variant="secondary"
-            onClick={() => fileInputRef.current?.click()}
-          >
+          <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
             <Upload className="h-4 w-4" aria-hidden="true" />
             Restaurar backup JSON
           </Button>
@@ -386,7 +400,8 @@ export function ConfiguracoesScreen() {
           <p>
             Dados locais permanecem neste dispositivo e não equivalem automaticamente a
             armazenamento criptografado. Limpezas do navegador podem apagar o IndexedDB;
-            mantenha backups JSON atualizados.
+            mantenha backups JSON atualizados em local protegido. Use a PWA no endereço
+            HTTPS oficial para dados reais; o HTML de teste tem banco separado.
           </p>
         </div>
       </Card>
@@ -399,7 +414,8 @@ export function ConfiguracoesScreen() {
               Avançado — Central de Diagnóstico e auditoria local
             </summary>
             <p className="mt-1 text-xs text-ink-secondary">
-              Ferramenta técnica de verificação de integridade financeira, cálculos e armazenamento local.
+              Ferramenta técnica de verificação de integridade financeira, cálculos e
+              armazenamento local.
             </p>
             <div className="mt-4">
               <Suspense
@@ -416,8 +432,9 @@ export function ConfiguracoesScreen() {
         </Card>
       </section>
 
-      <p className="text-center text-xs text-ink-muted">
-        Contas em Dia {VERSAO_APLICATIVO} — {REVISAO_ATUAL}
+      <p id="cfg-sobre" className="scroll-mt-20 text-center text-xs text-ink-muted">
+        Contas em Dia {VERSAO_APLICATIVO} — {REVISAO_ATUAL} · Banco v
+        {VERSAO_ESQUEMA_ATUAL}
       </p>
 
       {/* Modal confirmação de restauração */}

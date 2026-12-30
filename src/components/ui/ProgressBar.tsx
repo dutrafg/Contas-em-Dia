@@ -26,7 +26,8 @@ export function ProgressBar({
     <div
       role="progressbar"
       aria-label={rotuloAcessivel}
-      aria-valuenow={Math.round(percentual)}
+      aria-valuenow={Math.round(limitado)}
+      aria-valuetext={`${Math.round(percentual)}%`}
       aria-valuemin={0}
       aria-valuemax={100}
       className="h-2.5 w-full overflow-hidden rounded-pill bg-surface-secondary"

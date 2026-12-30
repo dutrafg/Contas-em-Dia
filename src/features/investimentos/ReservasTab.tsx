@@ -2,7 +2,7 @@ import { PiggyBank } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/ProgressBar';
-import { formatarMoedaBRL } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import type { Centavos, CompetenciaMensal } from '@/domain/types/finance';
 
 interface ResumoReservasProps {

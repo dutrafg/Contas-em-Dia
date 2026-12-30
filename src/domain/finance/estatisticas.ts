@@ -1,4 +1,8 @@
-import { valorLiquidoParcela } from '@/domain/finance/cartoes';
+import {
+  distribuirCreditosFaturas,
+  parcelasAteReferencia,
+  valorLiquidoParcela,
+} from '@/domain/finance/cartoes';
 import { deslocarCompetencia, obterCompetencia } from '@/domain/finance/date';
 import type {
   Aporte,
@@ -394,7 +398,8 @@ export function montarAgendaMensal(
   despesas: Despesa[],
   faturas: Fatura[],
   parcelas: ParcelaCartao[],
-  pagamentos?: PagamentoFatura[]
+  pagamentos?: PagamentoFatura[],
+  compras?: CompraCartao[]
 ): ItemAgendaFinanceira[] {
   const itens: ItemAgendaFinanceira[] = [];
 
@@ -435,17 +440,16 @@ export function montarAgendaMensal(
     });
   }
 
+  const creditos = distribuirCreditosFaturas(
+    faturas,
+    compras ? parcelasAteReferencia(parcelas, compras, dataHoje) : parcelas,
+    pagamentos?.filter((p) => p.dataPagamento <= dataHoje)
+  );
   for (const f of faturas.filter((x) => x.dataVencimento.slice(0, 7) === competencia)) {
-    const totalFatura = parcelas
-      .filter((p) => !p.estornada && p.faturaId === f.id)
-      .reduce((acc, p) => acc + valorLiquidoParcela(p), 0);
-    if (totalFatura <= 0) continue;
-    const pago = pagamentos
-      ? pagamentos
-          .filter((p) => p.faturaId === f.id && p.dataPagamento <= dataHoje)
-          .reduce((s, p) => s + p.valorCentavos, 0)
-      : f.valorPagoCentavos;
-    const saldo = Math.max(0, totalFatura - pago);
+    const estado = creditos.porFatura.get(f.id);
+    if (!estado || estado.total <= 0) continue;
+    const totalFatura = estado.total;
+    const saldo = estado.saldo;
     const status =
       saldo === 0 ? 'pago' : f.dataVencimento < dataHoje ? 'atrasado' : 'pendente';
     itens.push({

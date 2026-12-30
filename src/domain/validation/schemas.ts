@@ -4,14 +4,27 @@ import { MAX_CENTAVOS_SEGUROS, MAX_PARCELAS_CARTAO } from '@/domain/finance/mone
 const dataIsoSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato AAAA-MM-DD')
-  .refine(d => {const t = new Date(d+'T00:00:00Z'); return Number.isFinite(t.getTime()) && t.toISOString().slice(0,10)===d;}, 'Data civil inválida');
+  .refine((d) => {
+    const t = new Date(d + 'T00:00:00Z');
+    return Number.isFinite(t.getTime()) && t.toISOString().slice(0, 10) === d;
+  }, 'Data civil inválida');
 
 const competenciaSchema = z
   .string()
   .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Competência deve estar no formato AAAA-MM');
 
-const centavosPositivosSchema = z.number().int().safe().positive().max(MAX_CENTAVOS_SEGUROS);
-const centavosNaoNegativosSchema = z.number().int().safe().min(0).max(MAX_CENTAVOS_SEGUROS);
+const centavosPositivosSchema = z
+  .number()
+  .int()
+  .safe()
+  .positive()
+  .max(MAX_CENTAVOS_SEGUROS);
+const centavosNaoNegativosSchema = z
+  .number()
+  .int()
+  .safe()
+  .min(0)
+  .max(MAX_CENTAVOS_SEGUROS);
 const idObrigatorio = z.string().trim().min(1);
 const timestampSchema = z.string().min(1);
 
@@ -59,6 +72,9 @@ export const configuracaoSistemaSchema = z.object({
     )
     .optional(),
   alertasAtivos: z.boolean(),
+  metasAnuaisCentavos: z
+    .record(z.string().regex(/^20\d{2}$/), centavosNaoNegativosSchema)
+    .optional(),
   atualizadoEm: timestampSchema,
 });
 
@@ -153,7 +169,12 @@ export const compraCartaoSchema = z.object({
     .array(
       z.object({
         id: idObrigatorio,
-        tipo: z.enum(['estorno_parcial', 'estorno_total', 'edicao_valor', 'edicao_metadados']),
+        tipo: z.enum([
+          'estorno_parcial',
+          'estorno_total',
+          'edicao_valor',
+          'edicao_metadados',
+        ]),
         data: dataIsoSchema,
         valorCentavos: centavosNaoNegativosSchema.optional(),
         valorAnteriorCentavos: centavosNaoNegativosSchema.optional(),
@@ -291,6 +312,10 @@ export const emergenciaSchema = z.object({
   motivo: z.string().trim().min(1),
   categoriaId: idObrigatorio.optional(),
   origemReserva: z.enum(['externa_pre_2027', 'reserva_2027']),
+  transferidaAoCaixa: z.boolean().optional(),
+  reposicoesCaixa: z
+    .array(z.object({ data: dataIsoSchema, valorCentavos: centavosPositivosSchema }))
+    .optional(),
   criadoEm: timestampSchema,
   atualizadoEm: timestampSchema,
 });

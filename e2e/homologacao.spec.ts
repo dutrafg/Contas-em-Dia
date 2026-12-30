@@ -162,7 +162,7 @@ test('E2E-08 pagamento parcial e integral', async ({ page: p }) => {
     await p.getByRole('button', { name: /Pagar fatura/ }).click();
     const d = p.getByRole('dialog');
     await d.getByLabel(/Valor a pagar/).fill(valor);
-    await d.getByLabel(/Data do pagamento/).fill('2027-01-25');
+    await d.getByLabel(/Data do pagamento/).fill('2027-01-26');
     await d.getByRole('button', { name: 'Confirmar pagamento' }).click();
     await expect(d).toHaveCount(0);
   }
@@ -208,7 +208,7 @@ test('E2E-12 projeção dia 26', async ({ page: p }) => {
   await despesa(p, 'Mercado A', '300,00');
   await despesa(p, 'Mercado B', '300,00', '2027-01-26');
   await navegar(p, 'Início');
-  await expect(p.getByText(/Saldo projetado:/)).toContainText(/1\.984,62/);
+  await expect(p.getByText(/Projeção para o fim do mês:/)).toContainText(/1\.984,62/);
 });
 test('E2E-13 aporte', async ({ page: p }) => {
   await aporte(p);
@@ -222,14 +222,14 @@ test('E2E-14 resgate', async ({ page: p }) => {
   await p.getByRole('button', { name: 'Resgatar', exact: true }).click();
   const d = p.getByRole('dialog');
   await d.getByLabel(/Valor bruto/).fill('200,00');
-  await d.getByLabel('Data', { exact: true }).fill('2027-01-25');
+  await d.getByLabel('Data', { exact: true }).fill('2027-01-26');
   await d.locator('button[type=submit]').click();
   await expect(d).toHaveCount(0);
   expect(await total(p, 'resgates', 'valorLiquidoCentavos')).toBe(20000);
 });
 test('E2E-15 conciliação', async ({ page: p }) => {
   await aporte(p);
-  await p.getByRole('button', { name: 'Conciliar saldo com Banco Inter' }).click();
+  await p.getByRole('button', { name: 'Atualizar saldo do banco' }).click();
   const d = p.getByRole('dialog');
   await d.getByLabel(/Saldo líquido/).fill('1020,00');
   await d.locator('button[type=submit]').click();

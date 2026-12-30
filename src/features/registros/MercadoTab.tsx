@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import type { calcularAnaliseMercado } from '@/domain/finance/mercado';
-import { formatarMoedaBRL } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 
 interface MercadoTabProps {
   analiseMercado: ReturnType<typeof calcularAnaliseMercado>;

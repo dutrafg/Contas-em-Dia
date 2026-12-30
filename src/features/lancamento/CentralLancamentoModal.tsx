@@ -1,3 +1,5 @@
+import { sugerirCategoria, existeLancamentoSemelhante } from '@/domain/finance/sugestoes';
+import { limiteCategoria } from '@/domain/finance/orcamentos';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, CreditCard, Star, X } from 'lucide-react';
 import { useApp, type ModoLancamentoRapido } from '@/app/useApp';
@@ -35,11 +37,11 @@ import { simularImpactoLimite } from '@/domain/finance/limites';
 import { CATEGORIA_MERCADO_ID, separarMercadoMes } from '@/domain/finance/mercado';
 import {
   calcularPercentualCentavos,
-  formatarMoedaBRL,
   MAX_PARCELAS_CARTAO,
   reaisParaCentavos,
   tentarConverterReaisParaCentavos,
 } from '@/domain/finance/money';
+import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 import type {
   FavoritoLancamento,
   FormaPagamento,
@@ -136,20 +138,17 @@ export function CentralLancamentoModal() {
     return [...contagem.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
   }, [dados.despesas]);
 
-  // Sugestão local de categoria a partir da descrição ou estabelecimento digitado
-  const categoriaSugeridaId = useMemo(() => {
-    if (modo !== 'despesa') return undefined;
-    const termo = (descricao.trim() || estabelecimento.trim()).toLowerCase();
-    if (termo.length < 3) return undefined;
-    const match = dados.despesas.find(
-      (d) =>
-        d.descricao.toLowerCase().includes(termo) ||
-        (d.estabelecimento?.toLowerCase().includes(termo) ?? false)
-    );
-    return match?.categoriaId;
-  }, [dados.despesas, descricao, estabelecimento, modo]);
-
+  // Apenas sugere; seleção e salvamento permanecem manuais.
+  const categoriaSugeridaId = useMemo(
+    () =>
+      modo === 'despesa'
+        ? sugerirCategoria(dados.despesas, descricao, estabelecimento)
+        : undefined,
+    [dados.despesas, descricao, estabelecimento, modo]
+  );
+  const [duplicadoRevisao, setDuplicadoRevisao] = useState<string | null>(null);
   function inicializarEstado(modoInicial: ModoLancamentoRapido, usarPrefill: boolean) {
+    setDuplicadoRevisao(null);
     const padraoData = dataPadraoCompetencia(competencia);
     const hoje = hojeCivil();
     const eFuturo = padraoData > hoje;
@@ -222,10 +221,7 @@ export function CentralLancamentoModal() {
   const competenciaLancamento = estaNaEdicaoAtual(data) ? data.slice(0, 7) : competencia;
 
   const limiteMercadoCentavos = useMemo(
-    () =>
-      dados.orcamentos.find(
-        (o) => o.competencia === competenciaLancamento && o.escopo === 'mercado'
-      )?.limiteCentavos ?? 0,
+    () => limiteCategoria(dados.orcamentos, competenciaLancamento, CATEGORIA_MERCADO_ID),
     [dados.orcamentos, competenciaLancamento]
   );
 
@@ -468,6 +464,38 @@ export function CentralLancamentoModal() {
 
     try {
       const valorCentavos = reaisParaCentavos(valor);
+      const descFinal =
+        descricao.trim() ||
+        (modo === 'receita'
+          ? origemReceita === 'salario'
+            ? 'Salário'
+            : origemReceita === 'personal'
+              ? 'Recebimento personal'
+              : 'Receita'
+          : (categoriasAtivas.find((c) => c.id === categoriaEfetiva)?.nome ?? 'Despesa'));
+      const candidato = {
+        modo,
+        descricao: descFinal,
+        valor: valorCentavos,
+        data,
+        categoriaId: categoriaEfetiva,
+        forma: formaPagamento,
+        cartaoId: formaPagamento === 'credito' ? cartaoId : undefined,
+        origem: origemReceita,
+      };
+      const assinatura = JSON.stringify(candidato);
+      if (
+        existeLancamentoSemelhante(dados, candidato) &&
+        duplicadoRevisao !== assinatura
+      ) {
+        setDuplicadoRevisao(assinatura);
+        notificar(
+          'Já existe lançamento semelhante. Revise e confirme se é uma nova operação.',
+          'info'
+        );
+        return;
+      }
+      setDuplicadoRevisao(null);
 
       if (modo === 'receita') {
         const descricaoFinal =
@@ -675,6 +703,15 @@ export function CentralLancamentoModal() {
             error={erroValor}
           />
 
+          {duplicadoRevisao && (
+            <div
+              role="alert"
+              className="rounded-control border border-semantic-warning/40 p-3 text-sm"
+            >
+              Possível lançamento duplicado. Confira os dados; pressione Salvar novamente
+              somente se for uma nova operação.
+            </div>
+          )}
           {/* 2. Campos específicos por modo */}
           {modo !== 'receita' ? (
             <>
@@ -869,7 +906,10 @@ export function CentralLancamentoModal() {
                   onClick={() => setMaisOpcoes((v) => !v)}
                   className="flex min-h-[40px] w-full items-center justify-between text-xs font-medium text-ink-secondary hover:text-ink-primary"
                 >
-                  <span>Mais opções (estabelecimento, tipo, situação, repetir)</span>
+                  <span>
+                    Mais opções{' '}
+                    <span className="font-normal">(situação, repetir e detalhes)</span>
+                  </span>
                   {maisOpcoes ? (
                     <ChevronUp className="h-4 w-4" aria-hidden="true" />
                   ) : (
@@ -979,7 +1019,7 @@ export function CentralLancamentoModal() {
             </>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3">
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle bg-surface-elevated py-2">
             <Button
               variant="ghost"
               size="sm"
@@ -997,7 +1037,7 @@ export function CentralLancamentoModal() {
               >
                 Salvar e novo
               </Button>
-              <Button type="submit" disabled={salvando}>
+              <Button type="submit" disabled={salvando} className="min-w-[92px]">
                 {salvando ? 'Salvando...' : 'Salvar'}
               </Button>
             </div>

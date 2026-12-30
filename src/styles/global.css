@@ -44,3 +44,14 @@
     scroll-behavior: auto;
   }
 }
+
+/* Privacidade visual: campos de dinheiro permanecem editáveis, mas não exibem os dígitos. */
+html[data-privacidade='oculta'] input[inputmode='decimal'],
+html[data-privacidade='oculta'] input[data-financeiro='true'] {
+  -webkit-text-security: disc;
+}
+
+/* O destaque de texto acompanha contraste do tema; superfícies de ação mantêm azul escuro. */
+.text-accent {
+  color: rgb(var(--color-accent-foreground));
+}

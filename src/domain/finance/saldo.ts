@@ -1,6 +1,9 @@
+import { distribuirCreditosFaturas, parcelasAteReferencia } from './cartoes';
+import { movimentacaoCaixaEmergencia } from './emergencia';
 import { DATA_INICIO_EDICAO_2027 } from '@/domain/finance/date';
 import type {
   Receita,
+  Emergencia,
   Despesa,
   Aporte,
   Resgate,
@@ -20,6 +23,7 @@ interface BaseSaldo {
   resgates: Resgate[];
   pagamentosFatura: PagamentoFatura[];
   reservas: Reserva[];
+  emergencias?: Emergencia[];
 }
 
 interface AlertaRegistrosLegados {
@@ -104,7 +108,12 @@ export function calcularSaldoAte(
   const obrigatorio = soma(reservas, (r) => r.valorObrigatorioCentavos);
   const aplicado = soma(aportes, (a) => a.valorCentavos);
   const reservaPendenteCentavos = Math.max(0, obrigatorio - aplicado);
-  const saldoEfetivoCentavos = recebido - gasto - investido + resgatado;
+  const saldoEfetivoCentavos =
+    recebido -
+    gasto -
+    investido +
+    resgatado +
+    movimentacaoCaixaEmergencia(base.emergencias ?? [], dataInicio, referencia).liquido;
   return {
     saldoEfetivoCentavos,
     reservaPendenteCentavos,
@@ -135,26 +144,22 @@ export function calcularCompromissosAte(
         (d.situacao === 'prevista' || d.data > ref)
     )
     .reduce((s, d) => s + d.valorCentavos, 0);
-  const compras = new Set(
-    base.comprasCartao
-      .filter((c) => c.dataCompra >= dataInicio && c.dataCompra <= ref)
-      .map((c) => c.id)
+  const creditos = distribuirCreditosFaturas(
+    base.faturas,
+    parcelasAteReferencia(
+      base.parcelasCartao,
+      base.comprasCartao.filter((c) => c.dataCompra >= dataInicio),
+      ref
+    ),
+    base.pagamentosFatura.filter(
+      (p) => p.dataPagamento >= dataInicio && p.dataPagamento <= ref
+    )
   );
-  const total = new Map<string, number>();
-  const pago = new Map<string, number>();
-  for (const p of base.parcelasCartao)
-    if (compras.has(p.compraCartaoId) && !p.estornada)
-      total.set(
-        p.faturaId,
-        (total.get(p.faturaId) ?? 0) +
-          Math.max(0, p.valorCentavos - (p.valorEstornadoCentavos ?? 0))
-      );
-  for (const p of base.pagamentosFatura)
-    if (p.dataPagamento >= dataInicio && p.dataPagamento <= ref)
-      pago.set(p.faturaId, (pago.get(p.faturaId) ?? 0) + p.valorCentavos);
   const faturas = base.faturas
-    .filter((f) => f.dataVencimento >= dataInicio && f.dataVencimento.slice(0, 7) <= competencia)
-    .reduce((s, f) => s + Math.max(0, (total.get(f.id) ?? 0) - (pago.get(f.id) ?? 0)), 0);
+    .filter(
+      (f) => f.dataVencimento >= dataInicio && f.dataVencimento.slice(0, 7) <= competencia
+    )
+    .reduce((s, f) => s + (creditos.porFatura.get(f.id)?.saldo ?? 0), 0);
   return {
     despesasPendentesCentavos: pendentes,
     faturasPendentesCentavos: faturas,

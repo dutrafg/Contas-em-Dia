@@ -9,6 +9,9 @@ test('R60: barra lateral compacta, acessível e persistente; smartphone intacto'
   const expandir = lateral.getByRole('button', { name: 'Expandir barra lateral' });
   const recolher = lateral.getByRole('button', { name: 'Recolher barra lateral' });
   const registros = lateral.getByRole('button', { name: 'Registros', exact: true });
+  await expect(recolher).toBeVisible();
+  expect((await lateral.boundingBox())?.width).toBe(248);
+  await recolher.click();
   await expect(expandir).toHaveAttribute('aria-expanded', 'false');
   await expect(registros.locator('span')).toHaveClass('sr-only');
   expect((await lateral.boundingBox())?.width).toBe(72);

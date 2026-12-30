@@ -9,7 +9,7 @@ import type {
 export type DestinoNavegacao =
   'inicio' | 'registros' | 'cartoes' | 'investimentos' | 'estatistica' | 'configuracoes';
 
-export type AbaRegistros = 'despesas' | 'receitas' | 'mercado';
+export type AbaRegistros = 'despesas' | 'receitas' | 'mercado' | 'orcamentos';
 
 export type ModoLancamentoRapido = 'despesa' | 'receita' | 'investir';
 
@@ -24,7 +24,11 @@ export interface PrefillLancamentoRapido {
 
 interface AppContextValue {
   destino: DestinoNavegacao;
+  ocultarValores: boolean;
+  alternarPrivacidade: () => void;
   abaRegistros: AbaRegistros;
+  abaEstatistica: 'graficos' | 'agenda';
+  setAbaEstatistica: (aba: 'graficos' | 'agenda') => void;
   setAbaRegistros: (aba: AbaRegistros) => void;
   setDestino: (destino: DestinoNavegacao) => void;
   competencia: CompetenciaMensal;

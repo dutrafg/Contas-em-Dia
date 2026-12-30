@@ -21,7 +21,9 @@ import { CATEGORIA_MERCADO_ID } from '@/domain/finance/mercado';
 const bancos: ContasDatabase[] = [];
 
 function criarDb(nome: string): ContasDatabase {
-  const b = criarBancoIsolado(`r12_${nome}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+  const b = criarBancoIsolado(
+    `r12_${nome}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+  );
   bancos.push(b);
   return b;
 }
@@ -102,9 +104,9 @@ describe('R12 — Cartões, faturas e parcelamentos (B05, B06, B07, B08, B09)', 
     expect(fatParcial.situacao).toBe('parcial');
 
     // Pagamento excedente acidental bloqueado
-    await expect(
-      pagarFatura(faturaId, 40000, '2027-02-05', 'pix', db)
-    ).rejects.toThrow(/superior ao saldo devido/i);
+    await expect(pagarFatura(faturaId, 40000, '2027-02-05', 'pix', db)).rejects.toThrow(
+      /superior ao saldo devido/i
+    );
 
     // Pagamento excedente explícito registra crédito separado
     const fatExcedente = await pagarFatura(faturaId, 35000, '2027-02-05', 'pix', db, {
@@ -150,14 +152,14 @@ describe('R12 — Cartões, faturas e parcelamentos (B05, B06, B07, B08, B09)', 
     await pagarFatura(p1[0]!.faturaId, 10000, '2027-02-10', 'pix', db);
     expect((await db.faturas.get(p1[0]!.faturaId))?.situacao).toBe('paga');
 
-    // Nova compra na mesma data não reabre fatura paga: vai para próxima competência aberta
+    // Compra após o fechamento pertence à competência seguinte; preserva compra paga anterior.
     const { compra: c2, parcelas: p2 } = await registrarCompraCartao(
       {
         cartaoId: card.id,
-        descricao: 'Compra após fatura paga',
+        descricao: 'Compra após fechamento',
         valorTotalCentavos: 12000,
         quantidadeParcelas: 1,
-        dataCompra: '2027-01-12',
+        dataCompra: '2027-02-01',
         categoriaId: 'cat-compras',
       },
       db
@@ -173,7 +175,10 @@ describe('R12 — Cartões, faturas e parcelamentos (B05, B06, B07, B08, B09)', 
 
     // Antecipação de parcelas futuras de c1 para 2027-02
     await anteciparParcelasParaCompetencia(c1.id, '2027-02', db);
-    const parcsC1 = await db.parcelasCartao.where('compraCartaoId').equals(c1.id).toArray();
+    const parcsC1 = await db.parcelasCartao
+      .where('compraCartaoId')
+      .equals(c1.id)
+      .toArray();
     expect(parcsC1.some((p) => p.antecipada)).toBe(true);
 
     // Edição e exclusão de c2 recalculam fatura 2027-02

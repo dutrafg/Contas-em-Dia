@@ -1,3 +1,22 @@
+import {
+  verificarProjecaoR90,
+  verificarFaturaAntecipadaR90,
+  verificarCreditoR90,
+  verificarEmergenciaR90,
+} from './verificacoesR90';
+import {
+  movimentacoesRecentes,
+  normalizarPesquisa,
+  subtotaisRegistros,
+} from '@/domain/finance/visualizacao';
+import { calcularMetaInvestimento } from '@/domain/finance/metas';
+import { limiteCategoria, resumirOrcamentos } from '@/domain/finance/orcamentos';
+import { calcularHorizonteFinanceiro } from '@/domain/finance/projecoes';
+import { calcularComparacoes } from '@/domain/finance/comparacoes';
+import { sugerirCategoria, existeLancamentoSemelhante } from '@/domain/finance/sugestoes';
+import { gerarRelatorioMensal } from '@/domain/finance/relatorioMensal';
+import { montarAlertasFinanceiros } from '@/domain/finance/alertas';
+import { definirMetaAnual } from '@/data/repositories/configuracaoRepository';
 import { sugerirLancamento } from '@/app/contextoLancamento';
 import { lerBarraRecolhida, salvarBarraRecolhida } from '@/services/preferenciaNavegacao';
 import { criarFavorito, excluirFavorito } from '@/data/repositories/favoritoRepository';
@@ -765,7 +784,9 @@ export async function executarDiagnostico(
             reservasObrigatoriasCentavos: 30000,
             despesasRealizadasCentavos: 60000,
             despesasPrevistasPendentesCentavos: 0,
-            quantidadeDespesasRealizadas: 2,
+            despesasVariaveisRealizadasCentavos: 60000,
+            quantidadeDespesasVariaveisRealizadas: 2,
+            despesasVariaveisPrevistasCentavos: 0,
           });
           if (data !== '2027-01-26' || p.projecaoFechamentoDespesasCentavos !== 71538)
             throw new Error('Corte ou projeção incorretos.');
@@ -1324,8 +1345,8 @@ export async function executarDiagnostico(
           itens.push(
             await executarTeste(
               'D28',
-              'Preferência local da barra lateral (R60)',
-              'Recolhida por padrão, alternância persistente e fallback seguro',
+              'Preferência adaptativa da barra lateral (R90)',
+              'Expandida em desktop a partir de 1024px, recolhida em telas menores; preferência persistente e fallback seguro',
               async () => {
                 const memoria = new Map<string, string>();
                 const storage = {
@@ -1342,8 +1363,12 @@ export async function executarDiagnostico(
                     throw new Error('Bloqueado');
                   },
                 };
+                const recolhidaPadrao =
+                  typeof window === 'undefined' ||
+                  typeof window.matchMedia !== 'function' ||
+                  window.innerWidth < 1024;
                 if (
-                  !lerBarraRecolhida(storage) ||
+                  lerBarraRecolhida(storage) !== recolhidaPadrao ||
                   !salvarBarraRecolhida(false, storage) ||
                   lerBarraRecolhida(storage) ||
                   !salvarBarraRecolhida(true, storage) ||
@@ -1356,7 +1381,7 @@ export async function executarDiagnostico(
                   );
                 }
                 return {
-                  observado: 'Recolhida → expandida → recolhida; bloqueio tratado.',
+                  observado: `Padrão ${recolhidaPadrao ? 'recolhido' : 'expandido'}; alternância e bloqueio tratados.`,
                   evidencia:
                     'Armazenamento isolado; interface validada separadamente por E2E.',
                 };
@@ -1394,10 +1419,301 @@ export async function executarDiagnostico(
         await iso.delete();
       }
     }
+    if (modo === 'completo' || modo === 'auditoria') {
+      const nova = criarBancoIsolado('r70_diag_' + Date.now());
+      try {
+        await inicializarBancoLocal(nova);
+        await criarReceita(
+          {
+            descricao: 'Salário teste',
+            origem: 'salario',
+            valorCentavos: 100000,
+            dataPrevista: '2027-01-01',
+            dataRecebimento: '2027-01-01',
+            situacao: 'recebida',
+          },
+          nova
+        );
+        await criarReceita(
+          {
+            descricao: 'Personal teste',
+            origem: 'personal',
+            valorCentavos: 10000,
+            dataPrevista: '2027-01-20',
+            situacao: 'prevista',
+          },
+          nova
+        );
+        await criarDespesa(
+          {
+            descricao: 'Feira teste',
+            valorCentavos: 2000,
+            categoriaId: CATEGORIA_MERCADO_ID,
+            data: '2027-01-03',
+            formaPagamento: 'pix',
+            tipo: 'variavel',
+            situacao: 'realizada',
+            estabelecimento: 'Loja teste',
+          },
+          nova
+        );
+        await criarDespesa(
+          {
+            descricao: 'Conta teste',
+            valorCentavos: 3000,
+            categoriaId: 'cat-contas-basicas',
+            data: '2027-01-15',
+            formaPagamento: 'pix',
+            tipo: 'fixa',
+            situacao: 'prevista',
+          },
+          nova
+        );
+        await definirOrcamentoMensal('2027-01', 'mercado', 1000, undefined, nova);
+        await definirOrcamentoMensal(
+          '2027-01',
+          'categoria',
+          1500,
+          CATEGORIA_MERCADO_ID,
+          nova
+        );
+        const base = {
+          receitas: await nova.receitas.toArray(),
+          despesas: await nova.despesas.toArray(),
+          categorias: await nova.categorias.toArray(),
+          cartoes: await nova.cartoes.toArray(),
+          comprasCartao: await nova.comprasCartao.toArray(),
+          faturas: await nova.faturas.toArray(),
+          parcelasCartao: await nova.parcelasCartao.toArray(),
+          pagamentosFatura: await nova.pagamentosFatura.toArray(),
+          reservas: await nova.reservas.toArray(),
+          aportes: await nova.aportes.toArray(),
+          resgates: await nova.resgates.toArray(),
+          orcamentos: await nova.orcamentos.toArray(),
+        };
+        const ref = '2027-01-10',
+          comp = '2027-01';
+        const meta = calcularMetaInvestimento(base.receitas, base.aportes, comp, ref),
+          orc = resumirOrcamentos(
+            base.categorias,
+            base.despesas,
+            base.orcamentos,
+            comp,
+            ref
+          );
+        const h = calcularHorizonteFinanceiro(base, comp, ref);
+        itens.push(
+          await executarTeste(
+            'D30',
+            'Meta histórica e orçamento único de mercado',
+            'Meta 13.000, obrigação 10.000, gasto 2.000 e limite único 1.500',
+            async () => {
+              await definirMetaAnual('2027', 13000, nova);
+              if (
+                meta.metaPrevista !== 13000 ||
+                meta.metaConfirmada !== 10000 ||
+                base.orcamentos.length !== 1 ||
+                limiteCategoria(base.orcamentos, comp, CATEGORIA_MERCADO_ID) !== 1500 ||
+                orc.find((x) => x.categoria.id === CATEGORIA_MERCADO_ID)?.realizado !==
+                  2000 ||
+                (await nova.configuracoes.get('principal'))?.metasAnuaisCentavos?.[
+                  '2027'
+                ] !== 13000
+              )
+                throw new Error('Planejamento inconsistente.');
+              return {
+                observado:
+                  'Meta e limite únicos reconciliados, configuração anual persistida.',
+                evidencia: 'Base IndexedDB isolada, valores esperados independentes.',
+              };
+            }
+          )
+        );
+        itens.push(
+          await executarTeste(
+            'D31',
+            'Horizonte, alertas e comparação equivalente',
+            'Caixa 98.000, livre 88.000, compromisso 3.000, saldo projetado 92.000',
+            async () => {
+              const cmp = calcularComparacoes(base, comp, ref);
+              const alertas = montarAlertasFinanceiros({
+                mercado: avaliarLimite(2000, 1500),
+                cartoes: avaliarLimite(0, 0),
+                categorias: orc,
+                horizonte: h,
+                meta,
+                agenda: [],
+                ref,
+                encerrado: false,
+                reposicao: 0,
+              });
+              if (
+                h.saldoAtual !== 98000 ||
+                h.saldoAntesCompromissos !== 88000 ||
+                h.compromissos !== 3000 ||
+                h.saldoProjetado !== 92000 ||
+                h.disponivelAteProximo !== 85000 ||
+                cmp.grupos.mes.despesas !== 2000 ||
+                cmp.grupos.anterior.registros !== 0 ||
+                !alertas.some((a) => a.id === 'mercado')
+              )
+                throw new Error('Projeção inconsistente.');
+              return {
+                observado: 'Caixa, prazo, comparação e alerta confirmados.',
+                evidencia: 'Oráculo fixo em centavos; sem receita inventada.',
+              };
+            }
+          )
+        );
+        itens.push(
+          await executarTeste(
+            'D32',
+            'Sugestões, revisão de duplicidade e relatório mensal',
+            'Sugestão exata, coincidência detectada sem gravação e relatório reconciliado',
+            async () => {
+              const f = calcularFechamentoMensal({ competencia: comp, ...base });
+              const rel = gerarRelatorioMensal({
+                fechamento: f,
+                orcamentos: orc,
+                meta,
+                patrimonio: 0,
+                retiradas: 0,
+                reposicoes: 0,
+                ref,
+              });
+              if (
+                sugerirCategoria(base.despesas, '', 'loja teste') !==
+                  CATEGORIA_MERCADO_ID ||
+                !existeLancamentoSemelhante(base, {
+                  modo: 'despesa',
+                  descricao: 'Feira teste',
+                  valor: 2000,
+                  data: '2027-01-03',
+                  categoriaId: CATEGORIA_MERCADO_ID,
+                  forma: 'pix',
+                }) ||
+                existeLancamentoSemelhante(base, {
+                  modo: 'despesa',
+                  descricao: 'Feira teste',
+                  valor: 2001,
+                  data: '2027-01-03',
+                  categoriaId: CATEGORIA_MERCADO_ID,
+                  forma: 'pix',
+                }) ||
+                f.despesasPagasCentavos !== 2000 ||
+                !rel.includes('Resultado de caixa do mês') ||
+                (await nova.despesas.count()) !== 2
+              )
+                throw new Error('Sugestão ou relatório inconsistente.');
+              return {
+                observado:
+                  'Coincidência positiva, controle negativo e HTML reconciliado.',
+                evidencia:
+                  'Não houve mutação; PDF e privacidade visual verificados em navegador separadamente.',
+              };
+            }
+          )
+        );
+        itens.push(
+          await executarTeste(
+            'D33',
+            'Lista recente, pesquisa e subtotais',
+            'Corte civil respeitado, acentuação normalizada, todos os registros filtrados incluídos',
+            async () => {
+              const itens = movimentacoesRecentes(
+                base.receitas,
+                base.despesas,
+                comp,
+                ref
+              );
+              const totais = subtotaisRegistros(base.despesas);
+              if (
+                itens.length !== 2 ||
+                itens.some((i) => i.data > ref) ||
+                normalizarPesquisa(' Farmácia São José ') !== 'farmacia sao jose' ||
+                totais.total !== 5000 ||
+                [...totais.porDia.values()].reduce((s, v) => s + v, 0) !== 5000 ||
+                movimentacoesRecentes(base.receitas, base.despesas, comp, '2026-12-31')
+                  .length !== 0
+              )
+                throw new Error('Projeção visual não reconciliada.');
+              return {
+                observado: 'Corte, pesquisa e total integral reconciliados.',
+                evidencia: 'Registros sintéticos e controle negativo; sem mutação.',
+              };
+            }
+          )
+        );
+        itens.push(
+          await executarTeste(
+            'D34',
+            'Comparação trimestral e metas históricas por origem',
+            'Trimestre não inclui operações futuras ou anteriores ao início; metas preservam percentuais',
+            async () => {
+              const c = calcularComparacoes(base, '2027-03', '2027-03-15');
+              const v = calcularComparacoes(base, '2027-04', '2027-04-15');
+              const origem = calcularMetaInvestimento(
+                base.receitas.filter((r) => r.origem === 'salario'),
+                [],
+                comp,
+                ref
+              );
+              if (
+                c.grupos.trimestre.despesas !== 2000 ||
+                v.grupos.trimestre.despesas !== 0 ||
+                v.grupos.trimestreAnterior.despesas !== 2000 ||
+                origem.metaConfirmada !== 10000
+              )
+                throw new Error('Comparação ou meta histórica inconsistente.');
+              return {
+                observado: 'Cortes equivalentes e valores históricos confirmados.',
+                evidencia: 'Oráculo de trimestre anterior e controle negativo.',
+              };
+            }
+          )
+        );
+      } finally {
+        await nova.delete();
+      }
+    }
   } finally {
     await banco.delete();
   }
 
+  if (modo !== 'rapido') {
+    itens.push(
+      await executarTeste(
+        'D35',
+        'R81 — Projeção separa gastos fixos de variáveis',
+        '295.000c sem extrapolar aluguel; 228.000c com ritmo variável e compromissos',
+        verificarProjecaoR90
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D36',
+        'R82 — Fatura paga antecipadamente',
+        'Compra retroativa na competência correta, saldo adicional de 5.000c',
+        verificarFaturaAntecipadaR90
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D37',
+        'R83 — Crédito de estorno aplicado a fatura seguinte',
+        '10.000c devido em fevereiro após crédito; sem reaproveitamento',
+        verificarCreditoR90
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D38',
+        'R84 — Transferência da reserva externa e backup',
+        '30.000c em janeiro e 20.000c acumulados em fevereiro, sem receita artificial',
+        verificarEmergenciaR90
+      )
+    );
+  }
   const pass = itens.filter((i) => i.status === 'PASS').length;
   const fail = itens.filter((i) => i.status === 'FAIL').length;
   const warn = itens.filter((i) => i.status === 'WARN').length;

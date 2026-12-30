@@ -2,13 +2,14 @@ import { alteracaoAtomica } from '@/data/database/alteracaoAtomica';
 import { db, type ContasDatabase } from '@/data/database/schema';
 import {
   calcularDatasFatura,
+  distribuirCreditosFaturas,
+  parcelasAteReferencia,
   gerarPlanoParcelas,
   recalcularEstadoFatura,
   valorLiquidoParcela,
 } from '@/domain/finance/cartoes';
 import {
   DATA_INICIO_EDICAO_2027,
-  deslocarCompetencia,
   obterCompetencia,
   validarDataDentroDaEdicao,
 } from '@/domain/finance/date';
@@ -85,50 +86,37 @@ async function sincronizarFaturasAfetadas(
   }
 }
 
-async function obterOuCriarFaturaAberta(
+/** A competência depende do fechamento, nunca do pagamento antecipado. */
+async function obterOuCriarFatura(
   database: ContasDatabase,
   cartao: Cartao,
-  competenciaDesejada: CompetenciaMensal,
+  comp: CompetenciaMensal,
   agoraIso: string
 ): Promise<Fatura> {
-  let comp = competenciaDesejada;
-  // B09: nunca reabrir silenciosamente uma fatura já paga; rola para a próxima competência aberta
-  for (let tentativas = 0; tentativas < 24; tentativas++) {
-    const existente = await database.faturas
-      .where('[cartaoId+competencia]')
-      .equals([cartao.id, comp])
-      .first();
-
-    if (!existente) {
-      const { dataFechamento, dataVencimento } = calcularDatasFatura(
-        comp,
-        cartao.diaFechamento,
-        cartao.diaVencimento
-      );
-      const nova: Fatura = {
-        id: gerarId('fat'),
-        cartaoId: cartao.id,
-        competencia: comp,
-        dataFechamento,
-        dataVencimento,
-        situacao: 'aberta',
-        valorPagoCentavos: 0,
-        creditoExcedenteCentavos: 0,
-        criadoEm: agoraIso,
-        atualizadoEm: agoraIso,
-      };
-      await database.faturas.add(nova);
-      return nova;
-    }
-
-    if (existente.situacao !== 'paga') {
-      return existente;
-    }
-
-    comp = deslocarCompetencia(comp, 1);
-  }
-
-  throw new Error('Não foi possível localizar competência aberta para a fatura.');
+  const existente = await database.faturas
+    .where('[cartaoId+competencia]')
+    .equals([cartao.id, comp])
+    .first();
+  if (existente) return existente;
+  const { dataFechamento, dataVencimento } = calcularDatasFatura(
+    comp,
+    cartao.diaFechamento,
+    cartao.diaVencimento
+  );
+  const nova: Fatura = {
+    id: gerarId('fat'),
+    cartaoId: cartao.id,
+    competencia: comp,
+    dataFechamento,
+    dataVencimento,
+    situacao: 'aberta',
+    valorPagoCentavos: 0,
+    creditoExcedenteCentavos: 0,
+    criadoEm: agoraIso,
+    atualizadoEm: agoraIso,
+  };
+  await database.faturas.add(nova);
+  return nova;
 }
 
 export async function criarCartao(
@@ -253,14 +241,13 @@ export async function registrarCompraCartao(
     const parcelasCriadas: ParcelaCartao[] = [];
     const faturasAfetadas: string[] = [];
 
-    let ultimaCompetencia: string | undefined;
     for (const item of plano) {
-      const destino =
-        ultimaCompetencia && item.competencia <= ultimaCompetencia
-          ? deslocarCompetencia(ultimaCompetencia, 1)
-          : item.competencia;
-      const fatura = await obterOuCriarFaturaAberta(database, cartao, destino, agoraIso);
-      ultimaCompetencia = fatura.competencia;
+      const fatura = await obterOuCriarFatura(
+        database,
+        cartao,
+        item.competencia,
+        agoraIso
+      );
       faturasAfetadas.push(fatura.id);
 
       parcelasCriadas.push({
@@ -492,24 +479,31 @@ export async function pagarFatura(
     const fatura = await database.faturas.get(faturaId);
     if (!fatura) throw new Error('Fatura não encontrada.');
 
-    const parcelasFatura = await database.parcelasCartao
-      .where('faturaId')
-      .equals(fatura.id)
+    // Considera crédito disponível no cartão antes de permitir nova saída de caixa.
+    const faturas = await database.faturas
+      .where('cartaoId')
+      .equals(fatura.cartaoId)
       .toArray();
-    const totalFatura = parcelasFatura.reduce(
-      (acc, p) => acc + valorLiquidoParcela(p),
-      0
-    );
-
-    const pagamentosAtuais = await database.pagamentosFatura
-      .where('faturaId')
-      .equals(fatura.id)
+    const parcelas = await database.parcelasCartao
+      .where('cartaoId')
+      .equals(fatura.cartaoId)
       .toArray();
-    const totalPagoAtual = pagamentosAtuais.reduce(
-      (acc, pg) => acc + pg.valorCentavos,
-      0
-    );
-    const saldoDevido = Math.max(0, totalFatura - totalPagoAtual);
+    const pagamentos = await database.pagamentosFatura
+      .where('cartaoId')
+      .equals(fatura.cartaoId)
+      .toArray();
+    const compras = await database.comprasCartao
+      .where('cartaoId')
+      .equals(fatura.cartaoId)
+      .toArray();
+    const saldoDevido =
+      distribuirCreditosFaturas(
+        faturas,
+        parcelasAteReferencia(parcelas, compras, dataPagamento),
+        pagamentos.filter(
+          (p) => p.dataPagamento <= dataPagamento || p.faturaId === fatura.id
+        )
+      ).porFatura.get(fatura.id)?.saldo ?? 0;
 
     if (!opcoes?.permitirExcedente && valorCentavos > saldoDevido) {
       throw new RangeError(
@@ -555,6 +549,7 @@ export async function estornarCompraCartao(
       0,
       compra.valorTotalCentavos - (compra.valorEstornadoCentavos ?? 0)
     );
+    if (saldoRestanteEstorno === 0) return;
     const eventoEstorno: EventoCompraCartao = {
       id: gerarId('evcc'),
       tipo: 'estorno_total',
@@ -701,7 +696,7 @@ export async function anteciparParcelasParaCompetencia(
     const cartao = await database.cartoes.get(compra.cartaoId);
     if (!cartao) throw new Error('Cartão não encontrado.');
 
-    const faturaDestino = await obterOuCriarFaturaAberta(
+    const faturaDestino = await obterOuCriarFatura(
       database,
       cartao,
       competenciaDestino,

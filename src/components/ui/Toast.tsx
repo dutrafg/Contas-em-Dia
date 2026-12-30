@@ -28,12 +28,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         ...atual.slice(-2),
         { id, tipo, texto, acaoRotulo: acao?.rotulo, onAcao: acao?.onClick },
       ]);
-      window.setTimeout(() => remover(id), acao ? 6500 : 3800);
+      window.setTimeout(() => remover(id), acao ? 6500 : 3000);
     },
     [remover]
   );
 
-  // Confirmações e ações ficam no fluxo da página; erros precisam permanecer visíveis sobre formulários abertos.
+  // Avisos flutuantes em telas maiores; no celular, preservam o fluxo sem cobrir controles.
   const renderizar = (lista: MensagemToast[]) => (
     <>
       {lista.map((m) => (
@@ -93,8 +93,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       value={{
         notificar,
         avisos: avisos.length ? (
-          <div aria-live="polite" className="flex flex-col gap-2 px-3 pt-3 md:px-6">
-            {renderizar(avisos)}
+          <div
+            aria-live="polite"
+            className="pointer-events-none relative mx-3 my-2 md:fixed md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px)+0.5rem)] md:right-3 md:left-auto md:z-[55] md:mx-0 md:my-0 md:w-full md:max-w-md"
+          >
+            {renderizar([
+              [...avisos].reverse().find((m) => m.onAcao) ?? avisos[avisos.length - 1]!,
+            ])}
           </div>
         ) : null,
       }}

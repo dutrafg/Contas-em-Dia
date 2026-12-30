@@ -33,7 +33,7 @@ test('R61: lançamento global único no cabeçalho em todas as telas maiores', a
     await expect(dialog).toBeHidden();
   }
   await lateral.getByRole('button', { name: 'Início', exact: true }).click();
-  await lateral.getByRole('button', { name: 'Expandir barra lateral' }).click();
+  await lateral.getByRole('button', { name: 'Recolher barra lateral' }).click();
   await page.setViewportSize({ width: 768, height: 844 });
   await expect(botao).toBeInViewport();
   expect(
