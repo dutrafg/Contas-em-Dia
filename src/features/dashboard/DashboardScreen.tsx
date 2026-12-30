@@ -1,4 +1,10 @@
 import { useMemo } from 'react';
+import {
+  agruparProximasContas,
+  categoriasPainel,
+  etapasIniciais,
+  eventoPainel,
+} from './painelPremium';
 import { movimentacoesRecentes } from '@/domain/finance/visualizacao';
 import { montarAlertasFinanceiros } from '@/domain/finance/alertas';
 import { resumirEmergencias } from '@/domain/finance/emergencia';
@@ -10,6 +16,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CreditCard,
+  Info,
+  CheckCircle2,
   ChevronRight,
   PiggyBank,
   ShoppingCart,
@@ -163,12 +171,15 @@ export function DashboardScreen() {
       dados.pagamentosFatura,
       dados.comprasCartao
     );
-    const proximasContas = agenda
-      .filter(
-        (item) =>
-          item.tipo !== 'receita' && ['pendente', 'atrasado'].includes(item.status)
-      )
-      .slice(0, 4);
+    const proximasContas = agruparProximasContas(agenda, dataRef);
+    const orcamentos = resumirOrcamentos(
+      dados.categorias,
+      dados.despesas,
+      dados.orcamentos,
+      competencia,
+      dataRef
+    );
+    const compras = categoriasPainel(orcamentos);
     const meta = calcularMetaInvestimento(
       dados.receitas,
       dados.aportes,
@@ -178,13 +189,7 @@ export function DashboardScreen() {
     const alertas = montarAlertasFinanceiros({
       mercado: mercado.avaliacao,
       cartoes: avaliacaoCartoes,
-      categorias: resumirOrcamentos(
-        dados.categorias,
-        dados.despesas,
-        dados.orcamentos,
-        competencia,
-        dataRef
-      ),
+      categorias: orcamentos,
       horizonte,
       meta,
       agenda,
@@ -209,6 +214,7 @@ export function DashboardScreen() {
       usandoTetoGlobalCartoes,
       projecao,
       proximasContas,
+      compras,
       alertas,
       meta,
     };
@@ -234,9 +240,44 @@ export function DashboardScreen() {
     ]
   );
 
+  const etapas = etapasIniciais(
+    dados.receitas.length,
+    dados.despesas.filter((d) => d.tipo === 'fixa').length,
+    Math.max(
+      configuracao?.metasAnuaisCentavos?.[competencia.slice(0, 4)] ?? 0,
+      resumo.meta.metaPrevista
+    )
+  );
+  const mostrarGuia = !dados.carregando && !dados.erroLeitura && !etapas.every(Boolean);
+  const passos = [
+    {
+      titulo: 'Registrar renda',
+      descricao: 'Salário e receitas de personal.',
+      acao: () => {
+        eventoPainel('guia-receita');
+        abrirLancamentoRapido('receita');
+      },
+    },
+    {
+      titulo: 'Cadastrar conta fixa',
+      descricao: 'Preencha os dados da conta.',
+      acao: () => {
+        eventoPainel('guia-contas');
+        abrirLancamentoRapido('despesa', { tipoDespesa: 'fixa' });
+      },
+    },
+    {
+      titulo: 'Acompanhar meta',
+      descricao: 'Meta automática ou anual nominal.',
+      acao: () => {
+        eventoPainel('guia-meta');
+        setDestino('investimentos');
+      },
+    },
+  ];
   return (
     <div className="ced-dashboard space-y-4 sm:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="ced-intro flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-secondary">
           Acompanhamento desde{' '}
           <strong className="font-medium text-ink-primary">
@@ -255,6 +296,44 @@ export function DashboardScreen() {
       </div>
 
       {/* Destaque: Saldo livre para gastar */}
+      {mostrarGuia && (
+        <Card className="ced-guide">
+          <details
+            open={
+              dados.receitas.length === 0 && dados.despesas.length === 0
+                ? true
+                : undefined
+            }
+          >
+            <summary className="cursor-pointer text-sm font-semibold">
+              Comece seu controle · {etapas.filter(Boolean).length}/3 etapas
+            </summary>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              {passos.map((p, i) => (
+                <button
+                  key={p.titulo}
+                  type="button"
+                  className="ced-guide-step"
+                  onClick={p.acao}
+                >
+                  <span className="flex items-center gap-2 font-semibold">
+                    {etapas[i] ? (
+                      <CheckCircle2
+                        className="h-4 w-4 shrink-0 text-semantic-positive"
+                        aria-label="Concluído"
+                      />
+                    ) : (
+                      <span className="ced-step-number">{i + 1}</span>
+                    )}
+                    {p.titulo}
+                  </span>
+                  <span className="text-xs text-ink-secondary">{p.descricao}</span>
+                </button>
+              ))}
+            </div>
+          </details>
+        </Card>
+      )}
       <div className="ced-summary-grid grid gap-4 lg:grid-cols-2">
         <Card className="ced-hero p-4 sm:p-5">
           <div className="flex items-start justify-between gap-4">
@@ -280,11 +359,22 @@ export function DashboardScreen() {
                   {formatarMoedaBRL(resumo.projecao.saldoProjetadoCentavos)}
                 </span>
               </p>
-              <p className="text-xs text-ink-muted">
-                {resumo.projecao.confiavel
-                  ? 'Estimativa: contas conhecidas e ritmo dos gastos variáveis pagos.'
-                  : resumo.projecao.motivoBaixaConfianca}
-              </p>
+              <details
+                className="ced-projection mt-1"
+                onToggle={(e) => {
+                  if (e.currentTarget.open) eventoPainel('projecao');
+                }}
+              >
+                <summary className="flex min-h-[28px] cursor-pointer items-center gap-1 text-xs text-ink-secondary">
+                  <Info className="h-3.5 w-3.5" aria-hidden="true" /> Como é calculada a
+                  projeção?
+                </summary>
+                <p className="text-xs text-ink-muted">
+                  {resumo.projecao.confiavel
+                    ? 'Estimativa: contas conhecidas e ritmo dos gastos variáveis pagos.'
+                    : resumo.projecao.motivoBaixaConfianca}
+                </p>
+              </details>
             </div>
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-accent/10 text-accent">
               <Wallet className="h-5 w-5" aria-hidden="true" />
@@ -390,7 +480,7 @@ export function DashboardScreen() {
             <h2 className="text-sm font-semibold text-ink-primary">Próximas contas</h2>
             <Button
               size="sm"
-              variant="ghost"
+              variant="secondary"
               onClick={() => {
                 setAbaEstatistica('agenda');
                 setDestino('estatistica');
@@ -399,39 +489,71 @@ export function DashboardScreen() {
               Ver agenda completa
             </Button>
           </div>
-          {resumo.proximasContas.length === 0 ? (
+          {resumo.proximasContas.every((g) => g.itens.length === 0) ? (
             <p className="mt-2 text-xs text-ink-muted">
               Nenhuma conta pendente ou atrasada neste mês.
             </p>
           ) : (
-            <ul className="mt-3 divide-y divide-line-subtle">
-              {resumo.proximasContas.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="ced-bill-row"
-                    aria-label={`Abrir na agenda: ${item.titulo}`}
-                    onClick={() => {
-                      setAbaEstatistica('agenda');
-                      setDestino('estatistica');
-                    }}
+            <div className="ced-bill-groups mt-3">
+              {resumo.proximasContas
+                .filter((g) => g.itens.length > 0)
+                .map((grupo) => (
+                  <div
+                    key={grupo.titulo}
+                    className="min-w-0 rounded-control border border-line-subtle p-3"
                   >
-                    <span className="min-w-0">
-                      <span className="block font-medium text-ink-primary">
-                        {item.titulo}
-                      </span>
-                      <span className="block text-xs text-ink-muted">
-                        {formatarDataBR(item.data)}
-                      </span>
-                    </span>
-                    <span className="tabular-money font-semibold text-ink-primary shrink-0">
-                      {formatarMoedaBRL(item.valorCentavos)}
-                    </span>
-                    <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    <h3
+                      className={
+                        grupo.titulo === 'Atrasadas'
+                          ? 'text-semantic-danger'
+                          : 'text-ink-secondary'
+                      }
+                    >
+                      {grupo.titulo} · {grupo.itens.length}
+                    </h3>
+                    <ul className="divide-y divide-line-subtle">
+                      {grupo.itens.slice(0, 3).map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="ced-bill-row"
+                            aria-label={`Abrir na agenda: ${item.titulo}`}
+                            onClick={() => {
+                              eventoPainel('agenda');
+                              setAbaEstatistica('agenda');
+                              setDestino('estatistica');
+                            }}
+                          >
+                            <span className="min-w-0">
+                              <span className="block break-words font-medium text-ink-primary">
+                                {item.titulo}
+                              </span>
+                              <span className="block text-xs text-ink-muted">
+                                {formatarDataBR(item.data)}
+                              </span>
+                            </span>
+                            <span className="tabular-money font-semibold text-ink-primary">
+                              {formatarMoedaBRL(item.valorCentavos)}
+                            </span>
+                            <ChevronRight
+                              className="h-4 w-4 text-ink-muted"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {grupo.itens.length > 3 && (
+                      <p className="text-xs text-ink-muted">
+                        Mais {grupo.itens.length - 3} na agenda completa.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              <p className="text-xs text-ink-muted">
+                Prioridade na data de referência: {formatarDataBR(dataRef)}.
+              </p>
+            </div>
           )}
         </Card>
       </div>
@@ -440,6 +562,56 @@ export function DashboardScreen() {
         patrimonio={resumo.patrimonioAcumuladoCentavos}
         onAbrir={() => setDestino('investimentos')}
       />
+      <Card className="ced-spending space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2>Compras por categoria</h2>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              eventoPainel('categorias');
+              setAbaEstatistica('graficos');
+              setDestino('estatistica');
+            }}
+          >
+            Ver análise completa
+          </Button>
+        </div>
+        {ocultarValores ? (
+          <p className="text-xs text-ink-muted">Gráfico oculto por privacidade.</p>
+        ) : resumo.compras.total === 0 ? (
+          <p className="text-xs text-ink-muted">As compras realizadas aparecerão aqui.</p>
+        ) : (
+          <div className="space-y-3">
+            <p className="tabular-money text-2xl font-semibold">
+              {formatarMoedaBRL(resumo.compras.total)}
+            </p>
+            <ul className="space-y-2">
+              {resumo.compras.categorias.map((c) => (
+                <li key={c.id} className="space-y-1">
+                  <div className="flex flex-wrap justify-between gap-1 text-xs">
+                    <span className="break-words">{c.nome}</span>
+                    <strong className="tabular-money">{formatarMoedaBRL(c.valor)}</strong>
+                  </div>
+                  <div
+                    className="ced-category-track"
+                    role="img"
+                    aria-label={`${c.nome}: ${Math.round((c.valor / resumo.compras.total) * 100)}% das compras`}
+                  >
+                    <span
+                      className="ced-category-bar"
+                      style={{ width: `${(c.valor / resumo.compras.total) * 100}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-ink-muted">
+              Por data da compra. Não somar novamente às faturas pagas.
+            </p>
+          </div>
+        )}
+      </Card>
       {/* Alertas relevantes */}
       {configuracao?.alertasAtivos && resumo.alertas.length > 0 && (
         <Card
@@ -517,7 +689,7 @@ export function DashboardScreen() {
             <div className="flex items-center justify-between gap-2 pt-1">
               <Button
                 size="sm"
-                variant="ghost"
+                variant="secondary"
                 onClick={() => {
                   setAbaRegistros('mercado');
                   setDestino('registros');
@@ -573,7 +745,7 @@ export function DashboardScreen() {
           ) : null}
           {resumo.avaliacaoCartoes.limiteCentavos === 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
-              <Button size="sm" variant="ghost" onClick={() => setDestino('cartoes')}>
+              <Button size="sm" variant="secondary" onClick={() => setDestino('cartoes')}>
                 Definir limite
               </Button>
             </div>
@@ -592,12 +764,6 @@ export function DashboardScreen() {
         </Card>
       </div>
 
-      {dados.despesas.length === 0 && dados.receitas.length === 0 && (
-        <p className="text-xs text-ink-muted">
-          Comece seu controle de 2027 com Novo lançamento (+). Os registros ficam no
-          dispositivo, inclusive offline.
-        </p>
-      )}
       {/* Lembrete periódico de backup (R47) */}
       {lembreteBackup.exibir && (
         <Card className="border-line-strong bg-surface-primary">
@@ -628,7 +794,7 @@ export function DashboardScreen() {
           <h2 className="text-sm font-semibold">Movimentações recentes</h2>
           <Button
             size="sm"
-            variant="ghost"
+            variant="secondary"
             onClick={() => {
               setAbaRegistros('despesas');
               setDestino('registros');

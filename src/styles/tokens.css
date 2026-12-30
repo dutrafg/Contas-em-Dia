@@ -26,7 +26,12 @@
   --hero-tint: 161 232 216;
   --radius-card: 20px;
   --radius-control: 12px;
-  --shadow-card: 0 2px 4px rgb(18 47 64/0.025), 0 10px 28px rgb(18 47 64/0.035);
+  --shade: 22 52 64;
+  --shadow-card:
+    0 1px 2px rgb(var(--shade)/0.06), 0 4px 12px -4px rgb(var(--shade)/0.1),
+    inset 0 1px 0 rgb(255 255 255/0.75);
+  --shadow-hero:
+    0 2px 4px rgb(var(--shade)/0.1), 0 16px 32px -12px rgb(var(--shade)/0.24);
   --shadow-elevated: 0 16px 48px rgb(18 47 64/0.19);
   --header-height: 72px;
   --sidebar-width: 248px;
@@ -88,7 +93,11 @@
   --color-border-subtle: 48 66 76;
   --color-border-strong: 82 104 115;
   --color-accent-foreground: 126 223 219;
-  --shadow-card: 0 2px 6px rgb(0 0 0/0.13);
+  --shade: 0 0 0;
+  --shadow-card:
+    0 1px 2px rgb(0 0 0/0.35), 0 6px 16px -6px rgb(0 0 0/0.45),
+    inset 0 1px 0 rgb(255 255 255/0.05);
+  --shadow-hero: 0 2px 6px rgb(0 0 0/0.4), 0 20px 40px -14px rgb(0 0 0/0.65);
   --shadow-elevated: 0 18px 48px rgb(0 0 0/0.38);
 }
 :root[data-theme='dark'][data-ced-palette='oceano'] {

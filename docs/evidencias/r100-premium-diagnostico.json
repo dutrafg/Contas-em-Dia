@@ -9,10 +9,10 @@
     "serviceWorkerSuportado": true,
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.33 Safari/537.36"
   },
-  "duracaoTotalMs": 572,
+  "duracaoTotalMs": 585,
   "resumo": {
-    "total": 42,
-    "pass": 42,
+    "total": 43,
+    "pass": 43,
     "fail": 0,
     "warn": 0,
     "blocked": 0
@@ -78,7 +78,7 @@
       "esperado": "Backup válido restaurado integralmente e JSON adulterado rejeitado",
       "observado": "Restauração validada (2 receitas), adulterado rejeitado",
       "evidencia": "Falha na verificação de integridade (checksum divergente). Arquivo pode estar corrompido.",
-      "duracaoMs": 154,
+      "duracaoMs": 0,
       "status": "PASS"
     },
     {
@@ -86,7 +86,7 @@
       "descricao": "Estorno de compra no cartão remove despesa vinculada",
       "esperado": "Despesa removida e parcelas marcadas como estornadas",
       "observado": "Despesa vinculada=0, parcelas ativas=0",
-      "evidencia": "Compra cc-24fd1032-95df-402f-9705-643ab6068c60 estornada atomicamente",
+      "evidencia": "Compra cc-acf6c780-973e-4892-a77e-23b0ded3aebe estornada atomicamente",
       "duracaoMs": 0,
       "status": "PASS"
     },
@@ -94,9 +94,9 @@
       "id": "D09",
       "descricao": "A08: Teste de volume isolado (1.000 despesas com exportação e restauração)",
       "esperado": "1.000 despesas gravadas, consultadas, exportadas e restauradas com total exato em centavos",
-      "observado": "1.000 despesas gravadas, exportadas e restauradas (1749500c) em 115 ms",
+      "observado": "1.000 despesas gravadas, exportadas e restauradas (1749500c) em 109 ms",
       "evidencia": "Oráculo de centavos e contagem exatos; bancos isolados descartados",
-      "duracaoMs": 115,
+      "duracaoMs": 284,
       "status": "PASS"
     },
     {
@@ -132,7 +132,7 @@
       "esperado": "Despesa prevista excluída das estatísticas realizadas e 3 visões distintas",
       "observado": "Previstas=200000c, comp=45000c, compra=45000c",
       "evidencia": "B10 e B11 validados",
-      "duracaoMs": 0,
+      "duracaoMs": 100,
       "status": "PASS"
     },
     {
@@ -239,7 +239,7 @@
       "descricao": "Criação atômica de lançamento + recorrência sem duplicação no 1º mês (C01/C03)",
       "esperado": "Integridade Financeira",
       "observado": "Sem duplicação inicial; receita atrasada preserva ocorrência seguinte.",
-      "evidencia": "recorrenciaId=rr-5e1a6a3b-ab1c-41c6-892a-dd9015164c0c, duplicatas=0",
+      "evidencia": "recorrenciaId=rr-45612ce1-328d-4541-94d4-4490e8d8ff86, duplicatas=0",
       "duracaoMs": 0,
       "status": "PASS"
     },
@@ -330,7 +330,7 @@
       "esperado": "295.000c sem extrapolar aluguel; 228.000c com ritmo variável e compromissos",
       "observado": "295.000c; cenário com ritmo e compromissos: 228.000c",
       "evidencia": "Banco isolado e oráculo aritmético; contas fixas/faturas não extrapoladas.",
-      "duracaoMs": 0,
+      "duracaoMs": 101,
       "status": "PASS"
     },
     {
@@ -366,7 +366,7 @@
       "esperado": "95.000c no corte; reserva 10.000c; sem antecipações",
       "observado": "95.000c no corte; 135.000c no fim; reserva 10.000c/25.000c",
       "evidencia": "Oráculo independente e comparação com saldo acumulado; salário 10%, personal 30%.",
-      "duracaoMs": 101,
+      "duracaoMs": 0,
       "status": "PASS"
     },
     {
@@ -375,7 +375,7 @@
       "esperado": "Patrimônio 123.456c sem caixa ou aporte fictício; backup",
       "observado": "123.456c patrimônio; caixa, receitas e aportes zero",
       "evidencia": "Conciliação líquida e restauração reais em IndexedDB isolado.",
-      "duracaoMs": 0,
+      "duracaoMs": 100,
       "status": "PASS"
     },
     {
@@ -393,6 +393,15 @@
       "esperado": "Cinco paletas válidas persistidas, fallback seguro e armazenamento isolado",
       "observado": "5 paletas verificadas; valor inválido e armazenamento bloqueado tratados.",
       "evidencia": "Armazenamento sintético em memória; nenhuma alteração na base financeira.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D43",
+      "descricao": "Painel Premium e categorias visuais",
+      "esperado": "Prioridades, totais, guia e fallback seguro de ícone/cor",
+      "observado": "Prioridades, compras, etapas e ícones coerentes.",
+      "evidencia": "Cenários em memória; interação e movimento reduzido validados no navegador.",
       "duracaoMs": 0,
       "status": "PASS"
     }

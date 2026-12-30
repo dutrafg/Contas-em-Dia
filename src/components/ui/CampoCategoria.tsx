@@ -1,4 +1,6 @@
-import { useId } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { visualCategoria } from './categoriaVisual';
 import type { Categoria } from '@/domain/types/finance';
 
 interface CampoCategoriaProps {
@@ -23,6 +25,13 @@ export function CampoCategoria({
   disabled = false,
 }: CampoCategoriaProps) {
   const selectId = useId();
+  const [expandido, setExpandido] = useState(false);
+  // O seletor visual usa a mesma alteração do select nativo.
+  function escolher(id: string) {
+    // eslint-disable-next-line no-console -- somente evento de interface, sem descrição ou valor.
+    console.debug('[Categorias]', 'selecionada');
+    onChange(id);
+  }
 
   // Ordena priorizando sugestão e mais usadas nos chips rápidos (até 6 chips)
   const ordenadas = [...categorias].sort((a, b) => {
@@ -36,7 +45,7 @@ export function CampoCategoria({
     return a.nome.localeCompare(b.nome, 'pt-BR');
   });
 
-  const chips = ordenadas.slice(0, 6);
+  const chips = expandido ? ordenadas : ordenadas.slice(0, 4);
   const categoriaSugerida = sugestaoId
     ? categorias.find((c) => c.id === sugestaoId && c.id !== value)
     : undefined;
@@ -44,13 +53,16 @@ export function CampoCategoria({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={selectId} className="block text-xs font-medium text-ink-secondary">
+        <label
+          htmlFor={selectId}
+          className="block text-xs font-medium text-ink-secondary"
+        >
           {label}
         </label>
         {categoriaSugerida && (
           <button
             type="button"
-            onClick={() => onChange(categoriaSugerida.id)}
+            onClick={() => escolher(categoriaSugerida.id)}
             className="text-xs font-medium text-accent hover:underline"
           >
             Sugerida: {categoriaSugerida.nome}
@@ -59,26 +71,46 @@ export function CampoCategoria({
       </div>
 
       {chips.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Categorias rápidas">
-          {chips.map((cat) => {
-            const selecionada = cat.id === value;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                disabled={disabled}
-                aria-pressed={selecionada}
-                onClick={() => onChange(cat.id)}
-                className={`min-h-[40px] rounded-full border px-3 text-xs font-medium transition-colors ${
-                  selecionada
-                    ? 'border-accent bg-accent text-white'
-                    : 'border-line-subtle bg-surface-canvas text-ink-primary hover:bg-surface-secondary'
-                }`}
-              >
-                {cat.nome}
-              </button>
-            );
-          })}
+        <div className="space-y-2">
+          <div className="ced-category-grid" role="group" aria-label="Categorias rápidas">
+            {chips.map((cat) => {
+              const selecionada = cat.id === value;
+              const { Icone, cor } = visualCategoria(cat.icone, cat.cor);
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={selecionada}
+                  onClick={() => escolher(cat.id)}
+                  className="ced-category-tile"
+                  style={{ '--category-color': cor } as CSSProperties}
+                >
+                  <span className="ced-category-icon" aria-hidden="true">
+                    <Icone size={25} strokeWidth={2.1} />
+                    {selecionada && (
+                      <span className="ced-category-check">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="ced-category-label">{cat.nome}</span>
+                </button>
+              );
+            })}
+          </div>
+          {ordenadas.length > 4 && (
+            <button
+              type="button"
+              className="ced-category-expand"
+              disabled={disabled}
+              aria-expanded={expandido}
+              onClick={() => setExpandido((v) => !v)}
+            >
+              {expandido ? 'Mostrar menos' : 'Todas as categorias'}{' '}
+              {expandido ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+          )}
         </div>
       )}
 
@@ -86,7 +118,7 @@ export function CampoCategoria({
         id={selectId}
         disabled={disabled}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => escolher(e.target.value)}
         className="min-h-[44px] w-full rounded-control border border-line-subtle bg-surface-canvas px-3 text-sm text-ink-primary focus:border-accent"
       >
         {categorias.map((c) => (

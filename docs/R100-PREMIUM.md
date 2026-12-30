@@ -32,3 +32,28 @@ Paletas persistidas localmente, independentes do banco v3. O protótipo HTML de 
 - PASS: inspeção renderizada das três páginas do exemplo preenchido e das três páginas do PDF sem dados, formato A4; não foram observados cortes ou sobreposições.
 - WARN: HTML isolado agrega o JavaScript em um único bundle de inspeção (aviso de tamanho do Vite); o build PWA mantém a divisão de código.
 - BLOCKED: homologação física Android/iOS e impressão em impressora real não executadas.
+
+## Complemento Premium — acabamento, uso guiado e categorias visuais
+
+Base publicada: `ed22f4bdfb84527693d42b76ae629f42f97a2a28`. Integração seletiva dos dois arquivos de design enviados, sem importar o HTML compilado ou anexar camadas de CSS. Identidade visual própria: ícones Lucide existentes, cores das categorias validadas, fallback para categorias personalizadas, seleção com animação de 240ms e modo de movimento reduzido. Seletor nativo preservado; quatro atalhos e expansão para todas as categorias. Não há alterações de dados ou novas dependências.
+
+- Guia inicial abre os formulários existentes e identifica as etapas pelos registros reais. Conta fixa abre com o tipo pré-selecionado, sem gravar nada automaticamente. Meta automática ou nominal; não muda percentuais.
+- Agenda agrupa pendências em atrasadas, hoje/próximos sete dias e futuras, com base no corte da competência; até três registros por grupo e acesso à agenda completa.
+- Gráfico de compras por categoria reusa o resumo de orçamentos, com agrupamento residual e ocultação integral de valores/proporções no modo privacidade. Projeção apresenta explicação recolhível.
+- Tokens de sombra e acabamento incorporados aos estilos originais; regras conflitantes de layout de contas substituídas, botões secundários explícitos. Limpeza conservadora; sem afirmar cobertura exaustiva de CSS dinâmico.
+
+| Validação | Resultado |
+| --- | --- |
+| TypeScript, ESLint, Knip, Vitest, build Vite | PASS: 101 testes unitários |
+| Chromium real, 58 testes E2E | PASS: 58/58 |
+| Diagnóstico D01–D43, JSON exportado em navegador | PASS: 43/43 |
+| Cinco paletas, dois temas, seis telas em cinco larguras (320–1440px) | PASS |
+| Seleção de categoria, animação padrão e movimento reduzido, registro real e privacidade | PASS |
+| HTML isolado: offline, 390px, lançamento com categoria visual e PDF válido | PASS |
+| Inspeção visual do seletor e Início, 390px, dados sintéticos | PASS |
+| Núcleo financeiro, schema, backup, PDF Premium V2 e dependências | Idênticos à base |
+| Chromium do sistema | BLOCKED inicial: binário ausente; reexecutado com Chromium 131 e suíte aprovada |
+| HTML isolado | WARN: aviso de bundle único grande, normal para inspeção autocontida; PWA mantém code splitting |
+| Dispositivo físico e impressão física | BLOCKED: não executados |
+
+Nenhum dado financeiro real utilizado ou modificado. Nenhuma R101 iniciada.

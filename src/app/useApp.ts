@@ -4,6 +4,7 @@ import type {
   ConfiguracaoSistema,
   FormaPagamento,
   TemaPreferido,
+  TipoDespesa,
 } from '@/domain/types/finance';
 
 export type DestinoNavegacao =
@@ -20,6 +21,7 @@ export interface PrefillLancamentoRapido {
   categoriaId?: string;
   formaPagamento?: FormaPagamento;
   estabelecimento?: string;
+  tipoDespesa?: TipoDespesa;
 }
 
 interface AppContextValue {

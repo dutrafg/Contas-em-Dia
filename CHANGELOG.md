@@ -2,6 +2,7 @@
 
 ## 2.0.0-rc.15 — R100 (2026-12-30)
 
+- Acabamento Premium: guia inicial, prioridades da agenda, gráfico de compras e projeção recolhível; categorias com ícones coloridos, seleção animada e movimento reduzido; preservação do seletor nativo.
 - PDF Premium V2: três páginas temáticas, gráficos vetoriais de barras e rosca, comparação mensal, tabela de limites e progresso das reservas; visual A4 refinado.
 - Complemento PDF: download direto do relatório mensal A4, gráficos vetoriais e paginação automática; impressão antiga mantida como alternativa.
 

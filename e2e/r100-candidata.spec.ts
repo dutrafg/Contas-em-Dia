@@ -59,7 +59,7 @@ test('R100: reset solicita backup preventivo recuperável e preserva regras padr
   await expect(page.getByText('R100 reset teste', { exact: true })).toBeVisible();
 });
 
-test('R100: auditoria no navegador real exporta 42 resultados', async ({ page }) => {
+test('R100: auditoria no navegador real exporta 43 resultados', async ({ page }) => {
   await montarAppDist(page);
   await page
     .locator('aside')
@@ -69,7 +69,7 @@ test('R100: auditoria no navegador real exporta 42 resultados', async ({ page })
     .getByText('Avançado — Central de Diagnóstico e auditoria local', { exact: true })
     .click();
   await page.getByRole('button', { name: 'Auditoria', exact: true }).click();
-  await expect(page.getByText('PASS: 42', { exact: true })).toBeVisible({
+  await expect(page.getByText('PASS: 43', { exact: true })).toBeVisible({
     timeout: 30000,
   });
   const download = page.waitForEvent('download');
@@ -79,5 +79,5 @@ test('R100: auditoria no navegador real exporta 42 resultados', async ({ page })
   const rel = JSON.parse(
     await readFile('evidence/diagnostico-browser-r100.json', 'utf8')
   );
-  expect(rel.resumo).toEqual({ total: 42, pass: 42, fail: 0, warn: 0, blocked: 0 });
+  expect(rel.resumo).toEqual({ total: 43, pass: 43, fail: 0, warn: 0, blocked: 0 });
 });

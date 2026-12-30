@@ -1,4 +1,10 @@
 import {
+  agruparProximasContas,
+  categoriasPainel,
+  etapasIniciais,
+} from '@/features/dashboard/painelPremium';
+import { visualCategoria } from '@/components/ui/categoriaVisual';
+import {
   verificarProjecaoR90,
   verificarFaturaAntecipadaR90,
   verificarCreditoR90,
@@ -1795,6 +1801,85 @@ export async function executarDiagnostico(
               '5 paletas verificadas; valor inválido e armazenamento bloqueado tratados.',
             evidencia:
               'Armazenamento sintético em memória; nenhuma alteração na base financeira.',
+          };
+        }
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D43',
+        'Painel Premium e categorias visuais',
+        'Prioridades, totais, guia e fallback seguro de ícone/cor',
+        async () => {
+          const grupos = agruparProximasContas(
+            [
+              {
+                id: '1',
+                titulo: 'A',
+                data: '2027-01-01',
+                valorCentavos: 100,
+                tipo: 'despesa',
+                status: 'atrasado',
+              },
+              {
+                id: '2',
+                titulo: 'B',
+                data: '2027-01-06',
+                valorCentavos: 200,
+                tipo: 'fatura',
+                status: 'pendente',
+              },
+              {
+                id: '3',
+                titulo: 'C',
+                data: '2027-01-25',
+                valorCentavos: 300,
+                tipo: 'despesa',
+                status: 'pendente',
+              },
+              {
+                id: '4',
+                titulo: 'D',
+                data: '2027-01-04',
+                valorCentavos: 400,
+                tipo: 'despesa',
+                status: 'pago',
+              },
+              {
+                id: '5',
+                titulo: 'E',
+                data: '2027-01-04',
+                valorCentavos: 500,
+                tipo: 'receita',
+                status: 'atrasado',
+              },
+            ],
+            '2027-01-05'
+          );
+          const compras = categoriasPainel(
+            Array.from({ length: 7 }, (_, i) => ({
+              categoria: { id: String(i), nome: String(i) },
+              realizado: (i + 1) * 100,
+            }))
+          );
+          const conhecido = visualCategoria('home', '#123456'),
+            fallback = visualCategoria('constructor', 'url(invalida)');
+          if (
+            grupos.map((g) => g.itens.map((x) => x.id).join()).join('|') !== '1|2|3' ||
+            compras.total !== 2800 ||
+            compras.categorias.length !== 6 ||
+            compras.categorias[5]?.valor !== 300 ||
+            etapasIniciais(0, 0, 0).some(Boolean) ||
+            !etapasIniciais(1, 1, 100).every(Boolean) ||
+            conhecido.cor !== '#123456' ||
+            fallback.cor !== '#64748b' ||
+            conhecido.Icone === fallback.Icone
+          )
+            throw new Error('Painel ou categoria inconsistente.');
+          return {
+            observado: 'Prioridades, compras, etapas e ícones coerentes.',
+            evidencia:
+              'Cenários em memória; interação e movimento reduzido validados no navegador.',
           };
         }
       )

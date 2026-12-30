@@ -180,10 +180,15 @@ export function CentralLancamentoModal() {
     setFormaPagamento(ultimaForma);
     setCartaoId(cartoesAtivos[0]?.id ?? '');
     setParcelas('1');
-    setTipoDespesa('variavel');
+    // Pré-seleciona apenas o tipo no guia, sem gravar dados.
+    const tipoInicial =
+      usarPrefill && modoInicial === 'despesa'
+        ? prefillLancamento?.tipoDespesa
+        : undefined;
+    setTipoDespesa(tipoInicial ?? 'variavel');
     setSituacaoDespesa(eFuturo ? 'prevista' : 'realizada');
     setRepetirTodoMes(false);
-    setMaisOpcoes(false);
+    setMaisOpcoes(tipoInicial === 'fixa');
     setOrigemReceita('salario');
     setSituacaoReceita(eFuturo ? 'prevista' : 'recebida');
     setCriandoCartaoRapido(false);

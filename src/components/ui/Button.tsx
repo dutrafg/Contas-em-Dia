@@ -10,7 +10,8 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const ESTILOS_VARIANTE: Record<VarianteBotao, string> = {
-  primary: 'bg-accent text-white hover:bg-accent-hover disabled:opacity-50',
+  primary:
+    'ced-primary-action bg-accent text-white hover:bg-accent-hover disabled:opacity-50',
   secondary:
     'border border-line-strong bg-surface-primary text-ink-primary hover:bg-surface-secondary disabled:opacity-50',
   ghost: 'text-ink-secondary hover:bg-surface-secondary hover:text-ink-primary',
