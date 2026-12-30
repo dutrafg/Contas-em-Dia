@@ -12,6 +12,8 @@ import { criarReceita } from '@/data/repositories/receitaRepository';
 import { criarDespesa } from '@/data/repositories/despesaRepository';
 import {
   registrarRetiradaEmergencia,
+  criarInvestimentoCdb,
+  conciliarSaldoBanco,
   registrarReposicaoEmergencia,
 } from '@/data/repositories/investimentoRepository';
 import { calcularHorizonteFinanceiro } from '@/domain/finance/projecoes';
@@ -22,6 +24,8 @@ import {
   calcularCompromissosFuturosCartoes,
 } from '@/domain/finance/cartoes';
 import { montarAgendaMensal } from '@/domain/finance/estatisticas';
+import { calcularPosicaoCdb } from '@/domain/finance/investimentos';
+import { reinicializarBaseFinanceira } from '@/data/repositories/configuracaoRepository';
 import { calcularFechamentoMensal } from '@/domain/finance/fechamentoMensal';
 import {
   exportarBackupJson,
@@ -326,6 +330,118 @@ export async function verificarEmergenciaR90() {
       observado: 'Jan: 30.000c; Fev: 20.000c; receitas zero',
       evidencia:
         'Transferências, reposição datada, retirada informativa e restauração real em dois bancos isolados.',
+    };
+  });
+}
+
+/** R91–R100: corte financeiro não antecipa recebimentos/despesas. */
+export async function verificarFechamentoR100() {
+  return isolado(async (b) => {
+    for (const [valor, data, origem] of [
+      [100000, '2027-01-05', 'salario'],
+      [50000, '2027-01-25', 'personal'],
+    ] as const) {
+      await criarReceita(
+        {
+          descricao: 'Receita teste',
+          origem,
+          valorCentavos: valor,
+          dataPrevista: data,
+          dataRecebimento: data,
+          situacao: 'recebida',
+        },
+        b
+      );
+    }
+    await despesa(b, 5000, 'variavel', '2027-01-06');
+    await despesa(b, 10000, 'variavel', '2027-01-26');
+    const base = await ler(b);
+    const f = calcularFechamentoMensal({
+      ...base,
+      competencia: '2027-01',
+      dataReferencia: '2027-01-10',
+    });
+    igual(f.receitasRecebidasCentavos, 100000);
+    igual(f.receitasPrevistasCentavos, 50000);
+    igual(f.despesasPagasCentavos, 5000);
+    igual(f.compromissosPendentesCentavos, 10000);
+    igual(f.reservaObrigatoriaCentavos, 10000);
+    igual(f.resultadoCaixaMesCentavos, 95000);
+    igual(calcularSaldoAte(base, '2027-01-10').saldoEfetivoCentavos, 95000);
+    const completo = calcularFechamentoMensal({ ...base, competencia: '2027-01' });
+    igual(completo.reservaObrigatoriaCentavos, 25000);
+    igual(completo.resultadoCaixaMesCentavos, 135000);
+    return {
+      observado: '95.000c no corte; 135.000c no fim; reserva 10.000c/25.000c',
+      evidencia:
+        'Oráculo independente e comparação com saldo acumulado; salário 10%, personal 30%.',
+    };
+  });
+}
+
+export async function verificarCdbLegadoR100() {
+  return isolado(async (b) => {
+    const inv = await criarInvestimentoCdb(
+      {
+        nome: 'CDB anterior à edição',
+        percentualCdi: 100,
+        dataInicio: '2027-01-01',
+        liquidez: 'diaria',
+      },
+      b
+    );
+    await conciliarSaldoBanco(inv.id, 123456, '2027-01-05', 'liquido', b);
+    const verificar = async () => {
+      const base = await ler(b);
+      const registro = await b.investimentos.get(inv.id);
+      if (!registro) throw new Error('CDB ausente');
+      igual(
+        calcularPosicaoCdb(registro, base.aportes, base.resgates, undefined, '2027-01-05')
+          .patrimonioConsideradoCentavos,
+        123456
+      );
+      igual(calcularSaldoAte(base, '2027-01-05').saldoEfetivoCentavos, 0);
+      igual(base.aportes.length, 0);
+      igual(base.receitas.length, 0);
+      igual(base.reservas.length, 0);
+    };
+    await verificar();
+    const json = await exportarBackupJson(b);
+    igual(validarBackupJson(json).valido, true);
+    await restaurarBackupSeguro(json, b);
+    await verificar();
+    return {
+      observado: '123.456c patrimônio; caixa, receitas e aportes zero',
+      evidencia: 'Conciliação líquida e restauração reais em IndexedDB isolado.',
+    };
+  });
+}
+
+export async function verificarResetR100() {
+  return isolado(async (b) => {
+    await despesa(b, 10000, 'variavel', '2027-01-05');
+    const rev = await obterRevisaoBanco(b);
+    const json = await exportarBackupJson(b);
+    igual(validarBackupJson(json).valido, true);
+    await despesa(b, 5000, 'variavel', '2027-01-06');
+    let bloqueou = false;
+    try {
+      await reinicializarBaseFinanceira(b, rev);
+    } catch {
+      bloqueou = true;
+    }
+    igual(bloqueou, true);
+    igual(await b.despesas.count(), 2);
+    await reinicializarBaseFinanceira(b, await obterRevisaoBanco(b));
+    igual(await b.despesas.count(), 0);
+    igual((await b.configuracoes.get('principal'))?.percentualReservaSalario, 10);
+    igual((await b.configuracoes.get('principal'))?.percentualReservaPersonal, 30);
+    if (!(await b.categorias.count())) throw new Error('Categorias padrão ausentes');
+    await restaurarBackupSeguro(json, b);
+    igual(await b.despesas.count(), 1);
+    return {
+      observado: 'Reset obsoleto bloqueado; base zerada; backup recuperado',
+      evidencia: 'Transações reais, revisão concorrente e regras padrão 10%/30%.',
     };
   });
 }

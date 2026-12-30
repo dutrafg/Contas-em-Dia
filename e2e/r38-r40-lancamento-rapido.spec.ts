@@ -75,6 +75,6 @@ test.describe('R38–R40 — Central de lançamento rápido, despesas simplifica
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole('button', { name: 'Excluir receita' }).click();
     await expect(confirmDialog).toBeHidden();
-    await expect(page.getByText('Nenhuma receita nesta competência')).toBeVisible();
+    await expect(page.getByText('Nenhuma receita neste mês')).toBeVisible();
   });
 });

@@ -50,7 +50,7 @@ export function ComparacoesPanel() {
           ? 'Meses completos.'
           : cmp.dia > 0
             ? `Cortes equivalentes até o dia ${cmp.dia}, limitado ao último dia de cada mês.`
-            : 'Competência futura: sem dados realizados até o corte.'}
+            : 'Mês futuro: sem movimentações realizadas.'}
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -67,13 +67,10 @@ export function ComparacoesPanel() {
               [
                 ['Mês selecionado', cmp.grupos.mes],
                 ['Mês anterior', cmp.grupos.anterior],
-                ['Trimestre até corte', cmp.grupos.trimestre],
-                [
-                  'Trimestre anterior até corte equivalente',
-                  cmp.grupos.trimestreAnterior,
-                ],
-                ['Ano até corte', cmp.grupos.ano],
-                ['Ano anterior até corte equivalente', cmp.grupos.anoAnterior],
+                ['Trimestre até a data de referência', cmp.grupos.trimestre],
+                ['Trimestre anterior até o mesmo dia', cmp.grupos.trimestreAnterior],
+                ['Ano até a data de referência', cmp.grupos.ano],
+                ['Ano anterior até o mesmo dia', cmp.grupos.anoAnterior],
               ] as const
             ).map(([nome, g]) => (
               <tr key={nome} className="border-t border-line-subtle">

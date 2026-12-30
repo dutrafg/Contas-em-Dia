@@ -34,11 +34,15 @@ test('R80: lançamento real, registros recentes, busca sem acento e competência
   ).toBeVisible();
   await page.getByRole('button', { name: 'Próximo mês' }).click();
   await nav.getByRole('button', { name: 'Investimentos' }).click();
-  await expect(page.getByText('Salário · percentuais históricos')).toBeVisible();
-  await expect(page.getByText('Personal trainer · percentuais históricos')).toBeVisible();
+  await expect(page.getByText('Salário · percentual de cada receita')).toBeVisible();
+  await expect(
+    page.getByText('Personal trainer · percentual de cada receita')
+  ).toBeVisible();
   await nav.getByRole('button', { name: 'Estatística' }).click();
   await page.getByText('Comparações e análises', { exact: true }).click();
-  await expect(page.getByText('Trimestre até corte', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Trimestre até a data de referência', { exact: true })
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Abrir configurações' }).click();
   await page.getByRole('link', { name: 'Dados e backups' }).click();
   await expect(

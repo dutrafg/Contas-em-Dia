@@ -90,11 +90,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-surface-canvas text-ink-primary md:flex">
+    <div className="ced-shell min-h-[100dvh] bg-surface-canvas text-ink-primary md:flex">
       {/* Navegação lateral adaptativa para tablets e computadores */}
       <aside
         aria-label="Navegação principal"
-        className={`hidden md:sticky md:top-0 md:flex md:h-[100dvh] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-line-subtle md:bg-surface-primary ${
+        className={`ced-sidebar hidden md:sticky md:top-0 md:flex md:h-[100dvh] md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-line-subtle md:bg-surface-primary ${
           barraRecolhida
             ? 'md:w-[var(--sidebar-collapsed-width)]'
             : 'md:w-[var(--sidebar-width)]'
@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           {!barraRecolhida && (
             <>
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent text-sm font-semibold text-white">
+              <div className="ced-mark flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-accent text-sm font-semibold text-white">
                 27
               </div>
               <div className="min-w-0 flex-1">
@@ -177,10 +177,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Coluna principal aproveitando toda a largura disponível em telas maiores */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="safe-top sticky top-0 z-20 border-b border-line-subtle bg-surface-primary/95 backdrop-blur-sm">
+        <header className="ced-header safe-top sticky top-0 z-20 border-b border-line-subtle bg-surface-primary/95 backdrop-blur-sm">
           <div className="flex min-h-[var(--header-height)] items-center justify-between gap-1 px-2 sm:px-4 md:px-6">
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-semibold tracking-tight break-words text-ink-primary">
+              <h1 className="ced-heading text-base sm:text-lg font-semibold tracking-tight break-words text-ink-primary">
                 {TITULOS_DESTINO[destino]}
               </h1>
             </div>
@@ -357,7 +357,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Navegação inferior com cinco destinos principais em smartphones */}
       <nav
         aria-label="Navegação inferior"
-        className="safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line-subtle bg-surface-primary md:hidden"
+        className="ced-nav safe-bottom fixed inset-x-0 bottom-0 z-20 border-t border-line-subtle bg-surface-primary md:hidden"
       >
         <div className="grid grid-cols-5 gap-0.5 px-1 py-0.5">
           {DESTINOS_PRINCIPAIS.map((item) => {

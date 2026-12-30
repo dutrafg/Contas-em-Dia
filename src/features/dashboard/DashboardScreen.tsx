@@ -10,6 +10,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CreditCard,
+  ChevronRight,
   PiggyBank,
   ShoppingCart,
   Wallet,
@@ -47,6 +48,7 @@ export function DashboardScreen() {
     setAbaRegistros,
     setAbaEstatistica,
     ocultarValores,
+    abrirLancamentoRapido,
   } = useApp();
   const dados = useDadosFinanceiros();
 
@@ -233,7 +235,7 @@ export function DashboardScreen() {
   );
 
   return (
-    <div className="space-y-3 sm:space-y-5">
+    <div className="ced-dashboard space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-secondary">
           Acompanhamento desde{' '}
@@ -253,8 +255,8 @@ export function DashboardScreen() {
       </div>
 
       {/* Destaque: Saldo livre para gastar */}
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Card className="p-4 sm:p-5">
+      <div className="ced-summary-grid grid gap-4 lg:grid-cols-2">
+        <Card className="ced-hero p-4 sm:p-5">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-sm font-medium text-ink-muted">
@@ -289,7 +291,7 @@ export function DashboardScreen() {
             </div>
           </div>
           {/* Fluxo de caixa da competência, sem duplicar compras com as faturas. */}
-          <div className="mt-3 grid grid-cols-2 border-t border-line-subtle pt-3">
+          <div className="ced-flow mt-3 grid grid-cols-2 border-t border-line-subtle pt-3">
             <button
               type="button"
               className="min-w-0 text-left pr-2"
@@ -349,8 +351,41 @@ export function DashboardScreen() {
             </strong>
           </button>
         </Card>
+        {/* Atalhos reutilizam a central única de lançamentos. */}
+        <div className="ced-quick">
+          <button
+            type="button"
+            className="ced-shortcut"
+            onClick={() => abrirLancamentoRapido('despesa')}
+          >
+            <span className="ced-quick-icon out">
+              <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
+            </span>
+            Despesa
+          </button>
+          <button
+            type="button"
+            className="ced-shortcut"
+            onClick={() => abrirLancamentoRapido('receita')}
+          >
+            <span className="ced-quick-icon in">
+              <ArrowDownLeft className="h-5 w-5" aria-hidden="true" />
+            </span>
+            Receita
+          </button>
+          <button
+            type="button"
+            className="ced-shortcut"
+            onClick={() => abrirLancamentoRapido('investir')}
+          >
+            <span className="ced-quick-icon save">
+              <PiggyBank className="h-5 w-5" aria-hidden="true" />
+            </span>
+            Investir
+          </button>
+        </div>
         {/* Próximas contas */}
-        <Card>
+        <Card className="ced-bills">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-ink-primary">Próximas contas</h2>
             <Button
@@ -366,34 +401,34 @@ export function DashboardScreen() {
           </div>
           {resumo.proximasContas.length === 0 ? (
             <p className="mt-2 text-xs text-ink-muted">
-              Nenhuma conta pendente ou atrasada nesta competência.
+              Nenhuma conta pendente ou atrasada neste mês.
             </p>
           ) : (
             <ul className="mt-3 divide-y divide-line-subtle">
               {resumo.proximasContas.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-2 py-2 text-sm"
-                >
-                  <div>
-                    <p className="font-medium text-ink-primary">{item.titulo}</p>
-                    <p className="text-xs text-ink-muted">{formatarDataBR(item.data)}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="tabular-money font-semibold text-ink-primary">
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="ced-bill-row"
+                    aria-label={`Abrir na agenda: ${item.titulo}`}
+                    onClick={() => {
+                      setAbaEstatistica('agenda');
+                      setDestino('estatistica');
+                    }}
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-medium text-ink-primary">
+                        {item.titulo}
+                      </span>
+                      <span className="block text-xs text-ink-muted">
+                        {formatarDataBR(item.data)}
+                      </span>
+                    </span>
+                    <span className="tabular-money font-semibold text-ink-primary shrink-0">
                       {formatarMoedaBRL(item.valorCentavos)}
                     </span>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setAbaEstatistica('agenda');
-                        setDestino('estatistica');
-                      }}
-                    >
-                      Abrir na agenda
-                    </Button>
-                  </div>
+                    <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -455,21 +490,29 @@ export function DashboardScreen() {
               {resumo.mercado.avaliacao.rotulo}
             </Badge>
           </div>
-          <div className="flex justify-between text-xs text-ink-secondary">
-            <span className="tabular-money">
-              {formatarMoedaBRL(resumo.mercado.avaliacao.gastoCentavos)} gastos
-            </span>
-            <span className="tabular-money">
-              {resumo.mercado.avaliacao.limiteCentavos > 0
-                ? 'Limite: ' + formatarMoedaBRL(resumo.mercado.avaliacao.limiteCentavos)
-                : ''}
-            </span>
-          </div>
-          <ProgressBar
-            percentual={resumo.mercado.avaliacao.percentual}
-            tone={resumo.mercado.avaliacao.tom}
-            rotuloAcessivel="Limite mensal de mercado"
-          />
+          {resumo.mercado.avaliacao.limiteCentavos > 0 ||
+          resumo.mercado.avaliacao.gastoCentavos > 0 ? (
+            <>
+              <div className="flex justify-between text-xs text-ink-secondary">
+                <span className="tabular-money">
+                  {formatarMoedaBRL(resumo.mercado.avaliacao.gastoCentavos)} gastos
+                </span>
+                <span className="tabular-money">
+                  {resumo.mercado.avaliacao.limiteCentavos > 0
+                    ? 'Limite: ' +
+                      formatarMoedaBRL(resumo.mercado.avaliacao.limiteCentavos)
+                    : ''}
+                </span>
+              </div>
+              {resumo.mercado.avaliacao.limiteCentavos > 0 && (
+                <ProgressBar
+                  percentual={resumo.mercado.avaliacao.percentual}
+                  tone={resumo.mercado.avaliacao.tom}
+                  rotuloAcessivel="Limite mensal de mercado"
+                />
+              )}
+            </>
+          ) : null}
           {resumo.mercado.avaliacao.limiteCentavos === 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
               <Button
@@ -505,21 +548,29 @@ export function DashboardScreen() {
               {resumo.avaliacaoCartoes.rotulo}
             </Badge>
           </div>
-          <div className="flex justify-between text-xs text-ink-secondary">
-            <span className="tabular-money">
-              {formatarMoedaBRL(resumo.avaliacaoCartoes.gastoCentavos)} na fatura
-            </span>
-            <span className="tabular-money">
-              {resumo.avaliacaoCartoes.limiteCentavos > 0
-                ? 'Limite: ' + formatarMoedaBRL(resumo.avaliacaoCartoes.limiteCentavos)
-                : ''}
-            </span>
-          </div>
-          <ProgressBar
-            percentual={resumo.avaliacaoCartoes.percentual}
-            tone={resumo.avaliacaoCartoes.tom}
-            rotuloAcessivel="Limite pessoal dos cartões"
-          />
+          {resumo.avaliacaoCartoes.limiteCentavos > 0 ||
+          resumo.avaliacaoCartoes.gastoCentavos > 0 ? (
+            <>
+              <div className="flex justify-between text-xs text-ink-secondary">
+                <span className="tabular-money">
+                  {formatarMoedaBRL(resumo.avaliacaoCartoes.gastoCentavos)} na fatura
+                </span>
+                <span className="tabular-money">
+                  {resumo.avaliacaoCartoes.limiteCentavos > 0
+                    ? 'Limite: ' +
+                      formatarMoedaBRL(resumo.avaliacaoCartoes.limiteCentavos)
+                    : ''}
+                </span>
+              </div>
+              {resumo.avaliacaoCartoes.limiteCentavos > 0 && (
+                <ProgressBar
+                  percentual={resumo.avaliacaoCartoes.percentual}
+                  tone={resumo.avaliacaoCartoes.tom}
+                  rotuloAcessivel="Limite pessoal dos cartões"
+                />
+              )}
+            </>
+          ) : null}
           {resumo.avaliacaoCartoes.limiteCentavos === 0 && (
             <div className="flex items-center justify-between gap-2 pt-1">
               <Button size="sm" variant="ghost" onClick={() => setDestino('cartoes')}>
@@ -588,7 +639,7 @@ export function DashboardScreen() {
         </div>
         {recentes.length === 0 ? (
           <p className="text-xs text-ink-muted">
-            Nenhuma movimentação realizada até o corte.
+            Nenhuma movimentação realizada até a data de referência.
           </p>
         ) : (
           <ul className="divide-y divide-line-subtle">

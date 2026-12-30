@@ -78,7 +78,7 @@ test.describe('R50 — Homologação UX móvel, favoritos, busca global, fechame
     await expect(page.getByText('Café da manhã', { exact: true })).toBeVisible();
     // Avançar para Fevereiro/2027 e buscar globalmente
     await page.getByRole('button', { name: 'Próximo mês' }).click();
-    await expect(page.getByText('Nenhuma despesa nesta competência')).toBeVisible();
+    await expect(page.getByText('Nenhuma despesa neste mês')).toBeVisible();
     await page.getByLabel('Buscar em todos os meses').check();
     await page.getByLabel(/Pesquisar descrição/).fill('Café');
     await expect(page.getByText('Café da manhã', { exact: true })).toBeVisible();

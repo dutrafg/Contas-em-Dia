@@ -1,8 +1,8 @@
 # Contas em Dia 2.0 — Edição 2027
 
-**2.0.0-rc.14 · R90 — candidata para homologação física.**
+**2.0.0-rc.15 · R100 — candidata para homologação física.**
 
-Aplicativo local-first de finanças pessoais. Base de desenvolvimento R80; referência oficial R62. Consolidação de orçamento, metas, agenda, alertas, comparações, privacidade visual e relatório de 2027. Homologação física pendente.
+Aplicativo local-first de finanças pessoais. Base publicada R90 (97345d93e0457a81a79a5e3e24bbfd5fbf2ec515). Consolidação de orçamento, metas, agenda, alertas, comparações, privacidade visual e relatório de 2027. Homologação física pendente.
 
 ## Executar
 
@@ -21,7 +21,7 @@ React / TypeScript / Vite / Tailwind / CSS Variables; Dexie + IndexedDB; Zod; Re
 
 ## Continuidade
 
-Preservar o banco IndexedDB v3, UUIDs e backup. A R90 mantém o esquema IndexedDB v3; metas nominais anuais e movimentações externas de reserva são campos opcionais e backups anteriores continuam compatíveis. Não publicar sem aprovação.
+Preservar o banco IndexedDB v3, UUIDs e backup. A R100 mantém o esquema IndexedDB v3; metas nominais anuais e movimentações externas de reserva são campos opcionais e backups anteriores continuam compatíveis. Não publicar sem aprovação.
 
 ## Recuperação da versão 1.6.8
 

@@ -176,7 +176,7 @@ export function CartoesScreen() {
                 : 'text-ink-secondary hover:text-ink-primary'
             }`}
           >
-            Por competência da fatura
+            Por mês de fechamento
           </button>
           <button
             type="button"
@@ -258,7 +258,14 @@ export function CartoesScreen() {
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-sm">
-                      <span className="text-ink-secondary">Fechamento {competencia}</span>
+                      <span className="text-ink-secondary">
+                        Fechamento {competencia}
+                        {faturaAtual && (
+                          <span className="block text-xs">
+                            Vence em {formatarDataBR(faturaAtual.dataVencimento)}
+                          </span>
+                        )}
+                      </span>
                       <span className="tabular-money font-semibold text-ink-primary">
                         {formatarMoedaBRL(resumo.faturaAtualCentavos)} /{' '}
                         {formatarMoedaBRL(cartao.limitePessoalCentavos)}
@@ -282,9 +289,6 @@ export function CartoesScreen() {
                       </>
                     ) : (
                       'Limite pessoal não configurado'
-                    )}
-                    {faturaAtual && (
-                      <> · Vencimento: {formatarDataBR(faturaAtual.dataVencimento)}</>
                     )}
                   </p>
                   <div className="grid grid-cols-2 gap-2 text-xs">

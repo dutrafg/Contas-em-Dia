@@ -446,7 +446,7 @@ export function RegistrosScreen() {
           {despesasMes.length === 0 ? (
             <EmptyState
               icone={<Search className="h-6 w-6" aria-hidden="true" />}
-              titulo="Nenhuma despesa nesta competência"
+              titulo="Nenhuma despesa neste mês"
               descricao="Use Novo lançamento (+) para registrar compras e contas."
             />
           ) : (

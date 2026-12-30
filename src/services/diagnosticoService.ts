@@ -3,6 +3,9 @@ import {
   verificarFaturaAntecipadaR90,
   verificarCreditoR90,
   verificarEmergenciaR90,
+  verificarFechamentoR100,
+  verificarCdbLegadoR100,
+  verificarResetR100,
 } from './verificacoesR90';
 import {
   movimentacoesRecentes,
@@ -18,6 +21,7 @@ import { gerarRelatorioMensal } from '@/domain/finance/relatorioMensal';
 import { montarAlertasFinanceiros } from '@/domain/finance/alertas';
 import { definirMetaAnual } from '@/data/repositories/configuracaoRepository';
 import { sugerirLancamento } from '@/app/contextoLancamento';
+import { lerPaleta, salvarPaleta, PALETAS } from '@/services/preferenciaPaleta';
 import { lerBarraRecolhida, salvarBarraRecolhida } from '@/services/preferenciaNavegacao';
 import { criarFavorito, excluirFavorito } from '@/data/repositories/favoritoRepository';
 import {
@@ -1711,6 +1715,74 @@ export async function executarDiagnostico(
         'R84 — Transferência da reserva externa e backup',
         '30.000c em janeiro e 20.000c acumulados em fevereiro, sem receita artificial',
         verificarEmergenciaR90
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D39',
+        'R92 — Fechamento com data de referência',
+        '95.000c no corte; reserva 10.000c; sem antecipações',
+        verificarFechamentoR100
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D40',
+        'R93 — CDB anterior à edição',
+        'Patrimônio 123.456c sem caixa ou aporte fictício; backup',
+        verificarCdbLegadoR100
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D41',
+        'R97 — Reinicialização protegida',
+        'Revisão obsoleta rejeitada, reset e recuperação',
+        verificarResetR100
+      )
+    );
+    itens.push(
+      await executarTeste(
+        'D42',
+        'Aparência Premium — preferência de paleta',
+        'Cinco paletas válidas persistidas, fallback seguro e armazenamento isolado',
+        async () => {
+          const memoria = new Map<string, string>();
+          const storage = {
+            getItem: (chave: string) => memoria.get(chave) ?? null,
+            setItem: (chave: string, valor: string) => {
+              memoria.set(chave, valor);
+            },
+          };
+          const bloqueado = {
+            getItem: () => {
+              throw new Error('Bloqueado');
+            },
+            setItem: () => {
+              throw new Error('Bloqueado');
+            },
+          };
+          if (lerPaleta(storage) !== 'petroleo')
+            throw new Error('Paleta padrão incorreta');
+          for (const p of PALETAS) {
+            if (!salvarPaleta(p.id, storage) || lerPaleta(storage) !== p.id) {
+              throw new Error('Preferência de paleta não persistida');
+            }
+          }
+          if (
+            lerPaleta({ getItem: () => 'inválida' }) !== 'petroleo' ||
+            lerPaleta(bloqueado) !== 'petroleo' ||
+            salvarPaleta('oceano', bloqueado)
+          ) {
+            throw new Error('Fallback incorreto');
+          }
+          return {
+            observado:
+              '5 paletas verificadas; valor inválido e armazenamento bloqueado tratados.',
+            evidencia:
+              'Armazenamento sintético em memória; nenhuma alteração na base financeira.',
+          };
+        }
       )
     );
   }

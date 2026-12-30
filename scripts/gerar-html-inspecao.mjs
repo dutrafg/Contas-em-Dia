@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // Inspeção independente: banco separado e SW desativado; não substitui a PWA.
-const destino = resolve(process.argv[2] ?? 'Contas-em-Dia-R90-INDEPENDENTE.html');
+const destino = resolve(process.argv[2] ?? 'Contas-em-Dia-R100-INDEPENDENTE.html');
 const pasta = await mkdtemp(join(tmpdir(), 'ced-inspecao-'));
 try {
   await build({
@@ -63,7 +63,7 @@ try {
     .replaceAll('/icons/icon-192.svg', 'data:image/svg+xml;base64,' + icon)
     .replace(
       '<title>Contas em Dia 2.0 — Edição 2027</title>',
-      '<title>Contas em Dia — Inspeção R90 (banco isolado)</title>'
+      '<title>Contas em Dia — Inspeção R100 (banco isolado)</title>'
     );
   if (
     !html.includes('ContasEmDia2027InspecaoR80DB') ||

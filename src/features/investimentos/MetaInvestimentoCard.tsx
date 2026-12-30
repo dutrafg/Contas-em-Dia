@@ -14,7 +14,7 @@ export function MetaInvestimentoCard({
   onAbrir?: () => void;
 }) {
   return (
-    <Card className="space-y-2">
+    <Card className="ced-goal space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <p className="text-xs font-medium text-ink-muted">Patrimônio acumulado</p>

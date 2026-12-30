@@ -3,8 +3,8 @@ import type { Categoria, ConfiguracaoSistema } from '@/domain/types/finance';
 import { categoriaSchema, configuracaoSistemaSchema } from '@/domain/validation/schemas';
 import { VERSAO_ESQUEMA_ATUAL, type ContasDatabase, db } from '@/data/database/schema';
 
-export const VERSAO_APLICATIVO = '2.0.0-rc.14';
-export const REVISAO_ATUAL = 'R90';
+export const VERSAO_APLICATIVO = '2.0.0-rc.15';
+export const REVISAO_ATUAL = 'R100';
 
 /**
  * Categorias iniciais conforme Seção 13 do protocolo mestre.
@@ -131,12 +131,10 @@ interface ResultadoInicializacao {
  * Inicializa o banco de forma idempotente e atômica.
  * Preserva integralmente os dados do usuário caso o banco já esteja populado.
  */
-export async function inicializarBancoLocal(
-  database: ContasDatabase = db
-): Promise<ResultadoInicializacao> {
+export async function inicializarRegistrosBase(database: ContasDatabase) {
   const agoraIso = new Date().toISOString();
 
-  const resultado = await database.transaction(
+  return database.transaction(
     'rw',
     [database.configuracoes, database.categorias, database.metadados],
     async () => {
@@ -165,7 +163,12 @@ export async function inicializarBancoLocal(
       return { configuracao, totalCategorias };
     }
   );
+}
 
+export async function inicializarBancoLocal(
+  database: ContasDatabase = db
+): Promise<ResultadoInicializacao> {
+  const resultado = await inicializarRegistrosBase(database);
   let armazenamentoPersistente: boolean | undefined;
   if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
     try {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0-rc.15 — R100 (2026-12-30)
+
+- Fechamento e metas respeitam data de referência; CDB antigo conciliado sem receita ou aporte fictício.
+- Vencimento junto ao mês de fechamento, limites vazios simplificados e modal adaptado ao viewport visual.
+- Reset transacional com revisão concorrente e cópia preventiva solicitada; mensagens de backup precisas.
+- D39–D42, testes R100, banco v3 e regras financeiras preservados.
+- Interface Premium aprovada: cinco paletas nos dois temas, hierarquia visual, atalhos da central única, gráficos e layouts responsivos. Preferências de paleta locais, sem migração do banco.
+
 ## 2.0.0-rc.14 — R90 (2026-12-29)
 
 - Projeção limitada ao ritmo variável; compromissos conhecidos e faturas sem duplicação.

@@ -1,6 +1,6 @@
 import { alteracaoAtomica } from '@/data/database/alteracaoAtomica';
 import { db, type ContasDatabase } from '@/data/database/schema';
-import { inicializarBancoLocal } from '@/data/database/seed';
+import { inicializarRegistrosBase } from '@/data/database/seed';
 import { validarDataCivil } from '@/domain/finance/date';
 import type { ConfiguracaoSistema, DataISO, TemaPreferido } from '@/domain/types/finance';
 import { configuracaoSistemaSchema } from '@/domain/validation/schemas';
@@ -211,14 +211,20 @@ export async function tentarAtualizarCdiPublico(
 
 /** Reinicializa toda a base financeira para o estado zerado da Edição 2027. */
 export async function reinicializarBaseFinanceira(
-  database: ContasDatabase = db
+  database: ContasDatabase = db,
+  revisaoEsperada?: number
 ): Promise<void> {
   await alteracaoAtomica(database, async () => {
+    const atual = Number((await database.metadados.get('revisao_banco'))?.valor ?? 0);
+    if (revisaoEsperada !== undefined && atual !== revisaoEsperada)
+      throw new Error(
+        'A base foi modificada. Gere um novo backup antes de reinicializar.'
+      );
     for (const tabela of database.tables) {
       await tabela.clear();
     }
+    await inicializarRegistrosBase(database);
   });
-  await inicializarBancoLocal(database);
   if (database === db) notificarAlteracaoDados();
 }
 

@@ -63,7 +63,7 @@ export function ReceitasTab({
       {receitasMes.length === 0 ? (
         <EmptyState
           icone={<Plus className="h-6 w-6" aria-hidden="true" />}
-          titulo="Nenhuma receita nesta competência"
+          titulo="Nenhuma receita neste mês"
           descricao={`Use Novo lançamento (+) para registrar salário e recebimentos de personal. As reservas de ${pctSalario}% e ${pctPersonal}% são calculadas automaticamente ao confirmar o recebimento.`}
         />
       ) : (

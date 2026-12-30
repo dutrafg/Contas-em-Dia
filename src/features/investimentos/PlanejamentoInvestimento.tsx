@@ -151,8 +151,8 @@ export function PlanejamentoInvestimento() {
         {porOrigem.map(({ origem, meta }) => (
           <div key={origem}>
             <p className="text-xs text-ink-muted">
-              {origem === 'salario' ? 'Salário' : 'Personal trainer'} · percentuais
-              históricos
+              {origem === 'salario' ? 'Salário' : 'Personal trainer'} · percentual de cada
+              receita
             </p>
             <p className="tabular-money font-semibold">
               {formatarMoedaBRL(meta.metaConfirmada)}
@@ -164,8 +164,7 @@ export function PlanejamentoInvestimento() {
         ))}
       </div>
       <p className="text-xs text-ink-secondary">
-        Falta aportar no mês (obrigação confirmada):{' '}
-        <strong>{formatarMoedaBRL(mensal.pendente)}</strong>
+        Falta investir no mês: <strong>{formatarMoedaBRL(mensal.pendente)}</strong>
       </p>
       <ProgressBar
         percentual={percentual}

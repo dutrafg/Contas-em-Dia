@@ -117,6 +117,8 @@ export default function EstatisticasScreen() {
     () =>
       calcularFechamentoMensal({
         competencia,
+        dataReferencia: dataHoje,
+        comprasCartao: dados.comprasCartao,
         receitas: dados.receitas,
         despesas: dados.despesas,
         categorias: dados.categorias,
@@ -129,7 +131,7 @@ export default function EstatisticasScreen() {
         resgates: dados.resgates,
         emergencias: dados.emergencias,
       }),
-    [competencia, dados]
+    [competencia, dados, dataHoje]
   );
 
   function abrirRelatorio() {
@@ -315,9 +317,7 @@ export default function EstatisticasScreen() {
                   Gastos por categoria ({competencia})
                 </h2>
                 {stats.porCategoria.length === 0 ? (
-                  <p className="mt-4 text-xs text-ink-muted">
-                    Sem despesas nesta competência.
-                  </p>
+                  <p className="mt-4 text-xs text-ink-muted">Sem despesas neste mês.</p>
                 ) : (
                   <>
                     <div className="mt-3 h-64 w-full">

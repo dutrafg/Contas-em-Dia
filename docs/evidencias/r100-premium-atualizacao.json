@@ -1,0 +1,96 @@
+{
+  "checks": [
+    {
+      "name": "R90 real com registro",
+      "status": "PASS",
+      "observed": {
+        "rows": [
+          {
+            "id": "desp-bea461d5-0f80-4682-b530-91ce8233b3e0",
+            "descricao": "Preservação R90",
+            "valorCentavos": 3725,
+            "categoriaId": "cat-moradia",
+            "subcategoria": null,
+            "data": "2027-01-26",
+            "competencia": "2027-01",
+            "formaPagamento": "pix",
+            "estabelecimento": null,
+            "cartaoId": null,
+            "compraCartaoId": null,
+            "tipo": "variavel",
+            "situacao": "realizada",
+            "observacoes": null,
+            "criadoEm": "2027-01-26T18:00:00.000Z",
+            "atualizadoEm": "2027-01-26T18:00:00.000Z"
+          }
+        ],
+        "rev": "R90"
+      }
+    },
+    {
+      "name": "R100 e dados idênticos",
+      "status": "PASS",
+      "observed": {
+        "rows": [
+          {
+            "id": "desp-bea461d5-0f80-4682-b530-91ce8233b3e0",
+            "descricao": "Preservação R90",
+            "valorCentavos": 3725,
+            "categoriaId": "cat-moradia",
+            "subcategoria": null,
+            "data": "2027-01-26",
+            "competencia": "2027-01",
+            "formaPagamento": "pix",
+            "estabelecimento": null,
+            "cartaoId": null,
+            "compraCartaoId": null,
+            "tipo": "variavel",
+            "situacao": "realizada",
+            "observacoes": null,
+            "criadoEm": "2027-01-26T18:00:00.000Z",
+            "atualizadoEm": "2027-01-26T18:00:00.000Z"
+          }
+        ],
+        "rev": "R100"
+      }
+    },
+    {
+      "name": "SW ativo",
+      "status": "PASS",
+      "observed": "activated"
+    },
+    {
+      "name": "R100 reaberto offline preserva dados",
+      "status": "PASS",
+      "observed": {
+        "rows": [
+          {
+            "id": "desp-bea461d5-0f80-4682-b530-91ce8233b3e0",
+            "descricao": "Preservação R90",
+            "valorCentavos": 3725,
+            "categoriaId": "cat-moradia",
+            "subcategoria": null,
+            "data": "2027-01-26",
+            "competencia": "2027-01",
+            "formaPagamento": "pix",
+            "estabelecimento": null,
+            "cartaoId": null,
+            "compraCartaoId": null,
+            "tipo": "variavel",
+            "situacao": "realizada",
+            "observacoes": null,
+            "criadoEm": "2027-01-26T18:00:00.000Z",
+            "atualizadoEm": "2027-01-26T18:00:00.000Z"
+          }
+        ],
+        "rev": "R100"
+      }
+    },
+    {
+      "name": "sem erros não tratados",
+      "status": "PASS",
+      "observed": []
+    }
+  ],
+  "errors": []
+}

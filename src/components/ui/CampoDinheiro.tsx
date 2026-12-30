@@ -71,7 +71,9 @@ export function CampoDinheiro({
           aria-invalid={Boolean(erroCalculado)}
           aria-describedby={erroCalculado || hint ? feedbackId : undefined}
           className={`tabular-money w-full rounded-control border bg-surface-canvas pl-10 pr-3 text-ink-primary placeholder:text-ink-muted transition-colors ${
-            destaque ? 'min-h-[52px] text-xl font-semibold' : 'min-h-[44px] text-sm'
+            destaque
+              ? 'ced-amount min-h-[52px] text-xl font-semibold'
+              : 'min-h-[44px] text-sm'
           } ${
             erroCalculado
               ? 'border-semantic-danger focus:border-semantic-danger'

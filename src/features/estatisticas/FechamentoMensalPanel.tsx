@@ -1,5 +1,5 @@
 import { Card } from '@/components/ui/Card';
-import { formatarCompetenciaBR } from '@/domain/finance/date';
+import { formatarCompetenciaBR, formatarDataBR } from '@/domain/finance/date';
 import type { ResumoFechamentoMensal } from '@/domain/finance/fechamentoMensal';
 import { formatarValorVisivel as formatarMoedaBRL } from '@/services/privacidadeVisual';
 
@@ -23,8 +23,8 @@ export function FechamentoMensalPanel({ fechamento }: FechamentoMensalPanelProps
             Fechamento mensal — {formatarCompetenciaBR(fechamento.competencia)}
           </h2>
           <p className="text-xs text-ink-secondary">
-            Resumo consolidado de entradas, saídas, limites, reservas e comparação com o
-            mês anterior.
+            Até {formatarDataBR(fechamento.dataReferencia)} · valores realizados até a
+            data de referência.
           </p>
         </div>
       </div>

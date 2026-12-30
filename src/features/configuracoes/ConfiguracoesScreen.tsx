@@ -12,6 +12,7 @@ import {
   Sun,
   Upload,
 } from 'lucide-react';
+import { Paletas } from './Paletas';
 import { useApp } from '@/app/useApp';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -83,6 +84,24 @@ export function ConfiguracoesScreen() {
     undefined
   );
   const [modalReset, setModalReset] = useState(false);
+  const operacaoRef = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
+  async function operar(acao: () => Promise<void>) {
+    if (operacaoRef.current) return;
+    operacaoRef.current = true;
+    setOcupado(true);
+    try {
+      await acao();
+    } catch (err) {
+      notificar(
+        err instanceof Error ? err.message : 'Não foi possível concluir a operação.',
+        'error'
+      );
+    } finally {
+      operacaoRef.current = false;
+      setOcupado(false);
+    }
+  }
 
   const temaAtual = configuracao?.tema ?? 'auto';
 
@@ -120,14 +139,19 @@ export function ConfiguracoesScreen() {
   }
 
   async function handleExportarJson() {
-    const json = await exportarBackupJson();
-    await atualizarConfiguracao({ ultimoBackupSolicitadoEm: new Date().toISOString() });
-    baixarArquivo(
-      json,
-      `contas-em-dia-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      'application/json'
-    );
-    notificar('Backup JSON exportado com verificação de integridade.', 'success');
+    await operar(async () => {
+      const json = await exportarBackupJson();
+      baixarArquivo(
+        json,
+        `contas-em-dia-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        'application/json'
+      );
+      await atualizarConfiguracao({ ultimoBackupSolicitadoEm: new Date().toISOString() });
+      notificar(
+        'Download do backup JSON solicitado. Confira o arquivo salvo.',
+        'success'
+      );
+    });
   }
 
   async function handleExportarCsv() {
@@ -143,22 +167,27 @@ export function ConfiguracoesScreen() {
   async function handleSelecionarBackup(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0];
     if (!arquivo) return;
-    const texto = await arquivo.text();
-    const validacao = validarBackupJson(texto);
-    if (!validacao.valido) {
-      notificar(validacao.erro ?? 'Arquivo de backup inválido.', 'error');
+    try {
+      const texto = await arquivo.text();
+      const validacao = validarBackupJson(texto);
+      if (!validacao.valido) {
+        notificar(validacao.erro ?? 'Arquivo de backup inválido.', 'error');
+        e.target.value = '';
+        return;
+      }
+      setRevisaoConfirmacao(await obterRevisaoBanco());
+      setBackupPendenteJson(texto);
+      setResumoBackup(validacao);
+    } catch (err) {
+      notificar(err instanceof Error ? err.message : 'Falha ao ler o arquivo.', 'error');
+    } finally {
       e.target.value = '';
-      return;
     }
-    setRevisaoConfirmacao(await obterRevisaoBanco());
-    setBackupPendenteJson(texto);
-    setResumoBackup(validacao);
-    e.target.value = '';
   }
 
   async function confirmarRestauracao() {
     if (!backupPendenteJson) return;
-    try {
+    await operar(async () => {
       const { backupPreventivoJson } = await restaurarBackupSeguro(
         backupPendenteJson,
         undefined,
@@ -172,15 +201,27 @@ export function ConfiguracoesScreen() {
       setBackupPendenteJson(null);
       setResumoBackup(null);
       notificar(
-        'Backup restaurado atomicamente. Uma cópia preventiva da base anterior foi baixada.',
+        'Backup restaurado atomicamente. Download da cópia preventiva solicitado; confira o arquivo.',
         'success'
       );
-    } catch (err: unknown) {
-      notificar(
-        err instanceof Error ? err.message : 'Erro ao restaurar backup.',
-        'error'
+    });
+  }
+
+  async function confirmarReset() {
+    await operar(async () => {
+      const revisao = await obterRevisaoBanco();
+      const json = await exportarBackupJson();
+      if (!validarBackupJson(json).valido)
+        throw new Error('Não foi possível validar a cópia preventiva.');
+      baixarArquivo(
+        json,
+        'contas-em-dia-preventivo-' + Date.now() + '.json',
+        'application/json'
       );
-    }
+      await reinicializarBaseFinanceira(undefined, revisao);
+      setModalReset(false);
+      notificar('Base reinicializada para R$ 0,00. Confira o backup preventivo.', 'info');
+    });
   }
 
   return (
@@ -238,6 +279,7 @@ export function ConfiguracoesScreen() {
             );
           })}
         </div>
+        <Paletas />
       </Card>
 
       <div id="cfg-regras" className="scroll-mt-20" />
@@ -355,7 +397,7 @@ export function ConfiguracoesScreen() {
               Backup, restauração e exportação
             </h2>
             <p className="text-xs text-ink-secondary">
-              Armazenamento local:{' '}
+              Persistência do navegador:{' '}
               {armazenamentoPersistente === true
                 ? 'Confirmada'
                 : armazenamentoPersistente === false
@@ -367,7 +409,7 @@ export function ConfiguracoesScreen() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void handleExportarJson()}>
+          <Button disabled={ocupado} onClick={() => void handleExportarJson()}>
             <Download className="h-4 w-4" aria-hidden="true" />
             Exportar backup JSON
           </Button>
@@ -400,8 +442,9 @@ export function ConfiguracoesScreen() {
           <p>
             Dados locais permanecem neste dispositivo e não equivalem automaticamente a
             armazenamento criptografado. Limpezas do navegador podem apagar o IndexedDB;
-            mantenha backups JSON atualizados em local protegido. Use a PWA no endereço
-            HTTPS oficial para dados reais; o HTML de teste tem banco separado.
+            mantenha backups JSON atualizados em local protegido. Os dados pertencem à
+            origem (endereço) e ao perfil do navegador. Use a PWA no endereço HTTPS
+            oficial para dados reais; o HTML de teste tem banco separado.
           </p>
         </div>
       </Card>
@@ -442,6 +485,7 @@ export function ConfiguracoesScreen() {
         aberto={Boolean(resumoBackup)}
         titulo="Confirmar restauração de backup"
         onFechar={() => {
+          if (operacaoRef.current) return;
           setResumoBackup(null);
           setBackupPendenteJson(null);
         }}
@@ -451,7 +495,8 @@ export function ConfiguracoesScreen() {
             <p className="text-ink-secondary">
               Backup validado (versão {resumoBackup.versaoApp}, esquema v
               {resumoBackup.versaoEsquema}). Um backup preventivo da base atual será
-              baixado automaticamente antes da restauração.
+              gerado na mesma transação antes da substituição; o download será solicitado
+              após a confirmação. Confira o arquivo salvo.
             </p>
             <ul className="space-y-1 rounded-control bg-surface-canvas p-3 text-xs">
               <li>Receitas: {resumoBackup.totais.receitas}</li>
@@ -464,6 +509,7 @@ export function ConfiguracoesScreen() {
             <div className="flex justify-end gap-2">
               <Button
                 variant="secondary"
+                disabled={ocupado}
                 onClick={() => {
                   setResumoBackup(null);
                   setBackupPendenteJson(null);
@@ -471,7 +517,7 @@ export function ConfiguracoesScreen() {
               >
                 Cancelar
               </Button>
-              <Button onClick={() => void confirmarRestauracao()}>
+              <Button disabled={ocupado} onClick={() => void confirmarRestauracao()}>
                 Restaurar atomicamente
               </Button>
             </div>
@@ -483,24 +529,28 @@ export function ConfiguracoesScreen() {
       <Modal
         aberto={modalReset}
         titulo="Reinicializar base financeira"
-        onFechar={() => setModalReset(false)}
+        onFechar={() => {
+          if (!operacaoRef.current) setModalReset(false);
+        }}
       >
         <div className="space-y-4 text-sm">
           <p className="text-ink-secondary">
             Esta ação apaga todos os lançamentos locais e restaura a base zerada de 2027.
-            Recomendamos exportar um backup JSON antes de continuar.
+            Exporte e confira um backup JSON antes de continuar. A confirmação também
+            solicita uma cópia preventiva.
           </p>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => void handleExportarJson()}>
+            <Button
+              variant="secondary"
+              disabled={ocupado}
+              onClick={() => void handleExportarJson()}
+            >
               Fazer backup primeiro
             </Button>
             <Button
               variant="danger"
-              onClick={async () => {
-                await reinicializarBaseFinanceira();
-                setModalReset(false);
-                notificar('Base financeira reinicializada para R$ 0,00.', 'info');
-              }}
+              disabled={ocupado}
+              onClick={() => void confirmarReset()}
             >
               Confirmar reinicialização
             </Button>

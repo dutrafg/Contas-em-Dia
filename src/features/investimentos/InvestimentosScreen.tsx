@@ -121,17 +121,20 @@ export function InvestimentosScreen() {
   const resumoReservasMes = useMemo(
     () =>
       resumirReceitasCompetencia(
-        dados.receitas.filter(
-          (r) =>
-            r.competencia === competencia &&
-            (r.dataRecebimento ?? r.dataPrevista) <= dataRef
-        ),
+        dados.receitas
+          .filter((r) => r.competencia === competencia)
+          .map((r) =>
+            r.situacao === 'recebida' && (r.dataRecebimento ?? r.dataPrevista) > dataRef
+              ? { ...r, situacao: 'prevista' as const }
+              : r
+          ),
         dados.reservas.filter(
           (r) =>
             r.competencia === competencia &&
             dados.receitas.some(
               (rec) =>
                 rec.id === r.receitaId &&
+                rec.situacao === 'recebida' &&
                 (rec.dataRecebimento ?? rec.dataPrevista) <= dataRef
             )
         ),

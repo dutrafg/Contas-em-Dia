@@ -41,6 +41,7 @@ export function Modal({
   const onFecharRef = useRef(onFechar);
   const temAlteracoesRef = useRef(temAlteracoesNaoSalvas);
   const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
+  const [viewport, setViewport] = useState<{ top: number; height: number } | undefined>();
   const confirmandoDescarteRef = useRef(confirmandoDescarte);
 
   // Mantém referências estáveis sem reiniciar o efeito de foco durante a digitação (R36).
@@ -59,7 +60,9 @@ export function Modal({
 
     const container = containerRef.current;
     if (container) {
-      const autoFoco = container.querySelector<HTMLElement>('[data-autofocus]:not([disabled])');
+      const autoFoco = container.querySelector<HTMLElement>(
+        '[data-autofocus]:not([disabled])'
+      );
       const primeiroCampo = Array.from(
         container.querySelectorAll<HTMLElement>(SELETOR_CAMPO_FORMULARIO)
       ).find(estaVisivel);
@@ -127,6 +130,28 @@ export function Modal({
     };
   }, [aberto]);
 
+  // O teclado no Android pode reduzir somente o viewport visual, não o layout.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!aberto || !vv) return;
+    function atualizar() {
+      if (!vv) return;
+      setViewport(
+        Math.abs(vv.scale - 1) < 0.01 &&
+          (vv.height < window.innerHeight - 2 || vv.offsetTop > 0)
+          ? { top: vv.offsetTop, height: vv.height }
+          : undefined
+      );
+    }
+    atualizar();
+    vv.addEventListener('resize', atualizar);
+    vv.addEventListener('scroll', atualizar);
+    return () => {
+      vv.removeEventListener('resize', atualizar);
+      vv.removeEventListener('scroll', atualizar);
+    };
+  }, [aberto]);
+
   function tentarFechar() {
     if (temAlteracoesNaoSalvas) {
       setConfirmandoDescarte(true);
@@ -148,6 +173,11 @@ export function Modal({
       aria-modal="true"
       aria-label={titulo}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      style={
+        viewport
+          ? { top: viewport.top, height: viewport.height, bottom: 'auto' }
+          : undefined
+      }
       onClick={(e) => {
         if (e.target === e.currentTarget) tentarFechar();
       }}
@@ -155,7 +185,7 @@ export function Modal({
       <div
         ref={containerRef}
         tabIndex={-1}
-        className={`max-h-[calc(100dvh-env(safe-area-inset-top,0px)-1rem)] w-full overflow-y-auto rounded-t-card border border-line-subtle bg-surface-elevated p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] shadow-elevated focus:outline-none sm:rounded-card sm:p-5 ${CLASSES_TAMANHO[tamanho]}`}
+        className={`max-h-[calc(100%-env(safe-area-inset-top,0px)-1rem)] w-full overflow-y-auto rounded-t-card border border-line-subtle bg-surface-elevated p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] shadow-elevated focus:outline-none sm:rounded-card sm:p-5 ${CLASSES_TAMANHO[tamanho]}`}
       >
         <div className="mb-4 flex items-center justify-between gap-2 border-b border-line-subtle pb-3">
           <h2 className="text-base font-semibold text-ink-primary">{titulo}</h2>

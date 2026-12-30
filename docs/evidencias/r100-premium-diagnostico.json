@@ -1,0 +1,400 @@
+{
+  "aplicativo": "Contas em Dia 2.0 — Edição 2027",
+  "versao": "2.0.0-rc.15",
+  "revisao": "R100",
+  "modo": "auditoria",
+  "executadoEm": "2027-01-26T15:00:00.000Z",
+  "ambiente": {
+    "online": true,
+    "serviceWorkerSuportado": true,
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.33 Safari/537.36"
+  },
+  "duracaoTotalMs": 766,
+  "resumo": {
+    "total": 42,
+    "pass": 42,
+    "fail": 0,
+    "warn": 0,
+    "blocked": 0
+  },
+  "itens": [
+    {
+      "id": "D01",
+      "descricao": "Seed idempotente e ausência de categorias automotivas",
+      "esperado": "10 categorias padrão sem veículos/IPVA e base zerada em 2027-01-01",
+      "observado": "10 categorias, início 2027-01-01",
+      "evidencia": "Idempotência confirmada; temAuto=false",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D02",
+      "descricao": "Reservas automáticas (10% salário, 30% personal) e preservação histórica",
+      "esperado": "R$ 300,00 no salário, R$ 150,00 no personal; alteração futura não altera histórico",
+      "observado": "Salário=30000c, Personal=15000c",
+      "evidencia": "Percentual histórico preservado em 10%",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D03",
+      "descricao": "Precisão de parcelamentos exatos (3x e 18x sem teto de 12 meses)",
+      "esperado": "Soma das parcelas exatamente igual ao total da compra",
+      "observado": "3x=[3334,3333,3333], 18x soma=100000c",
+      "evidencia": "Zero perda por arredondamento de ponto flutuante",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D04",
+      "descricao": "Mercado no cartão sem duplicação + pagamento de fatura sem duplicar despesa",
+      "esperado": "1 despesa de mercado no crédito; pagamento da fatura mantém 1 despesa total",
+      "observado": "Despesas=1, Mercado=45000c, Fatura restante=0c; previsão convertida sem duplicação",
+      "evidencia": "Zero duplicação no pagamento de fatura",
+      "duracaoMs": 164,
+      "status": "PASS"
+    },
+    {
+      "id": "D05",
+      "descricao": "Faixas de limites inteligentes (74%, 75%, 90%, 100%, >100%)",
+      "esperado": "Classificação exata conforme Seção 16 sem bloquear excesso",
+      "observado": "dentro / atencao / proximo / atingido / excedido",
+      "evidencia": "Todas as 5 faixas validadas",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D06",
+      "descricao": "CDB Banco Inter (252 dias úteis, IR/IOF) e reserva de emergência externa",
+      "esperado": "Estimativa líquida positiva e emergência externa separada de receitas",
+      "observado": "CDB líquido=104487c, Emg pendente=20000c",
+      "evidencia": "IR=1122c, IOF=0c",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D07",
+      "descricao": "Backup JSON com checksum, rejeição de corrupção e restauração atômica",
+      "esperado": "Backup válido restaurado integralmente e JSON adulterado rejeitado",
+      "observado": "Restauração validada (2 receitas), adulterado rejeitado",
+      "evidencia": "Falha na verificação de integridade (checksum divergente). Arquivo pode estar corrompido.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D08",
+      "descricao": "Estorno de compra no cartão remove despesa vinculada",
+      "esperado": "Despesa removida e parcelas marcadas como estornadas",
+      "observado": "Despesa vinculada=0, parcelas ativas=0",
+      "evidencia": "Compra cc-5c08581a-c05c-4f21-adb8-4986ca3b0b6a estornada atomicamente",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D09",
+      "descricao": "A08: Teste de volume isolado (1.000 despesas com exportação e restauração)",
+      "esperado": "1.000 despesas gravadas, consultadas, exportadas e restauradas com total exato em centavos",
+      "observado": "1.000 despesas gravadas, exportadas e restauradas (1749500c) em 200 ms",
+      "evidencia": "Oráculo de centavos e contagem exatos; bancos isolados descartados",
+      "duracaoMs": 200,
+      "status": "PASS"
+    },
+    {
+      "id": "D10",
+      "descricao": "B05/B06: Datas de fatura dias 29-31 e vencimento sempre >= fechamento",
+      "esperado": "Fechamento dia 31 ajustado em fevereiro e vencimento dia 5 no mês seguinte",
+      "observado": "fechamento=2027-02-28, vencimento=2027-03-05",
+      "evidencia": "B05 e B06 validados em fevereiro/2027",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D11",
+      "descricao": "B07: Bloqueio de pagamento excedente de fatura",
+      "esperado": "Pagamento acima do saldo devido rejeitado sem permitirExcedente",
+      "observado": "Pagamento excedente bloqueado corretamente",
+      "evidencia": "Regra B07 ativa no repositório de cartões",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D12",
+      "descricao": "B03/B04/B12: Resgate proporcional, conciliação ajustada e filtro temporal de CDB",
+      "esperado": "Patrimônio após resgate e conciliação com aporte posterior calculados sem distorção",
+      "observado": "Patrimônio fev=122200c, aportes jan=100000c",
+      "evidencia": "B03, B04 e B12 verificados no banco isolado",
+      "duracaoMs": 101,
+      "status": "PASS"
+    },
+    {
+      "id": "D13",
+      "descricao": "B10/B11: Separação de despesas previstas e visões estatísticas",
+      "esperado": "Despesa prevista excluída das estatísticas realizadas e 3 visões distintas",
+      "observado": "Previstas=200000c, comp=45000c, compra=45000c",
+      "evidencia": "B10 e B11 validados",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D14",
+      "descricao": "B15: Unicidade de orçamento em chamadas concorrentes",
+      "esperado": "Apenas 1 registro de orçamento mantido após gravações simultâneas",
+      "observado": "Exatamente 1 orçamento persistido",
+      "evidencia": "Índice único &chaveUnica (B15) íntegro",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D15",
+      "descricao": "R19 — data de corte e projeção",
+      "esperado": "26/01 e projeção de 71538 centavos",
+      "observado": "2027-01-26 / 71538c",
+      "evidencia": "Oráculo independente: 60000 × 31 ÷ 26",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D16",
+      "descricao": "R20 — recorrência idempotente",
+      "esperado": "uma ocorrência de 10000c, nenhuma duplicata",
+      "observado": "1/0; 2027-02-28",
+      "evidencia": "IndexedDB isolado, duas execuções",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D17",
+      "descricao": "R21 — proteção de restauração após receita",
+      "esperado": "restauração rejeitada; receita mantida",
+      "observado": "bloqueado=true; receita preservada",
+      "evidencia": "Revisão capturada antes da mutação real",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D18",
+      "descricao": "R19 — caixa desconta reserva única",
+      "esperado": "270000c, antes ou depois de aportar 30000c",
+      "observado": "270000 → 270000c",
+      "evidencia": "Receita, reserva e aporte efetivamente persistidos",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D19",
+      "descricao": "A01/A02: Bloqueio de resgate acima do lastro verificável no CDB",
+      "esperado": "Resgate maior que patrimônio verificável rejeitado sem corromper saldo",
+      "observado": "Resgate sem lastro bloqueado corretamente",
+      "evidencia": "Regra A01/A02 verificada em banco isolado",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D20",
+      "descricao": "A03/A06/A07: Parser monetário estrito, teto 120 parcelas e fronteira 2027",
+      "esperado": "Rejeita \"1.23\", respeita MAX_PARCELAS_CARTAO=120 e bloqueia data pré-2027",
+      "observado": "parser(\"1.23\")=null, parser(\"1.234,56\")=123456c, maxParcelas=120, pre2027 bloqueado",
+      "evidencia": "A03, A06 e A07 ativos",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D21",
+      "descricao": "A05/A11: Preservação em estorno parcial + proteção contra fórmula CSV",
+      "esperado": "Edição de descrição preserva valor original pós-estorno; CSV neutraliza \"=SUM(A1)\"",
+      "observado": "valorOriginal=20000c, CSV neutralizado",
+      "evidencia": "A05 e A11 verificados em banco isolado",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D22",
+      "descricao": "Favoritos locais e persistência Dexie v3 (R46)",
+      "esperado": "UX e Persistência",
+      "observado": "Favoritos locais criados, persistidos e removidos no esquema v3.",
+      "evidencia": "CRUD favoritos Dexie v3 íntegro",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D23",
+      "descricao": "Fechamento mensal resumido e lembrete de backup (R47)",
+      "esperado": "Relatórios e Segurança",
+      "observado": "Fechamento mensal e política de lembrete 30d validados.",
+      "evidencia": "categorias=1, lembrete30d=true",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D24",
+      "descricao": "Recorrências automáticas idempotentes com clamp de dia (R41)",
+      "esperado": "Automação Local",
+      "observado": "Recorrência gerada como prevista em 28/02/2027 sem duplicação.",
+      "evidencia": "g1=1, g2=0, data=2027-02-28",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D25",
+      "descricao": "Criação atômica de lançamento + recorrência sem duplicação no 1º mês (C01/C03)",
+      "esperado": "Integridade Financeira",
+      "observado": "Sem duplicação inicial; receita atrasada preserva ocorrência seguinte.",
+      "evidencia": "recorrenciaId=rr-7bafc181-350c-4c3a-9595-3f02bb79bccb, duplicatas=0",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D26",
+      "descricao": "Exclusão de recorrência preservando histórico e integridade do backup (C02/C08)",
+      "esperado": "Segurança e Backup",
+      "observado": "Recorrência excluída sem órfãos; backup validado e 0 falhas automáticas.",
+      "evidencia": "orfaos=0, backupValido=true, falhasAuto=0",
+      "duracaoMs": 100,
+      "status": "PASS"
+    },
+    {
+      "id": "D27",
+      "descricao": "Versão do esquema IndexedDB e varredura de duplicidades suspeitas (R52)",
+      "esperado": "Persistência e Migração",
+      "observado": "Esquema IndexedDB v3 íntegro com 0 duplicidades suspeitas.",
+      "evidencia": "schema=v3, suspeitas=0",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D28",
+      "descricao": "Preferência adaptativa da barra lateral (R90)",
+      "esperado": "Expandida em desktop a partir de 1024px, recolhida em telas menores; preferência persistente e fallback seguro",
+      "observado": "Padrão expandido; alternância e bloqueio tratados.",
+      "evidencia": "Armazenamento isolado; interface validada separadamente por E2E.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D29",
+      "descricao": "Abertura contextual da central única (R62)",
+      "esperado": "Modo e preenchimento corretos para cada seção",
+      "observado": "Despesa, receita, mercado, cartão e investimento selecionados corretamente.",
+      "evidencia": "Mesmo seletor de contexto utilizado pelo botão global; jornadas reais em E2E.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D30",
+      "descricao": "Meta histórica e orçamento único de mercado",
+      "esperado": "Meta 13.000, obrigação 10.000, gasto 2.000 e limite único 1.500",
+      "observado": "Meta e limite únicos reconciliados, configuração anual persistida.",
+      "evidencia": "Base IndexedDB isolada, valores esperados independentes.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D31",
+      "descricao": "Horizonte, alertas e comparação equivalente",
+      "esperado": "Caixa 98.000, livre 88.000, compromisso 3.000, saldo projetado 92.000",
+      "observado": "Caixa, prazo, comparação e alerta confirmados.",
+      "evidencia": "Oráculo fixo em centavos; sem receita inventada.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D32",
+      "descricao": "Sugestões, revisão de duplicidade e relatório mensal",
+      "esperado": "Sugestão exata, coincidência detectada sem gravação e relatório reconciliado",
+      "observado": "Coincidência positiva, controle negativo e HTML reconciliado.",
+      "evidencia": "Não houve mutação; PDF e privacidade visual verificados em navegador separadamente.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D33",
+      "descricao": "Lista recente, pesquisa e subtotais",
+      "esperado": "Corte civil respeitado, acentuação normalizada, todos os registros filtrados incluídos",
+      "observado": "Corte, pesquisa e total integral reconciliados.",
+      "evidencia": "Registros sintéticos e controle negativo; sem mutação.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D34",
+      "descricao": "Comparação trimestral e metas históricas por origem",
+      "esperado": "Trimestre não inclui operações futuras ou anteriores ao início; metas preservam percentuais",
+      "observado": "Cortes equivalentes e valores históricos confirmados.",
+      "evidencia": "Oráculo de trimestre anterior e controle negativo.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D35",
+      "descricao": "R81 — Projeção separa gastos fixos de variáveis",
+      "esperado": "295.000c sem extrapolar aluguel; 228.000c com ritmo variável e compromissos",
+      "observado": "295.000c; cenário com ritmo e compromissos: 228.000c",
+      "evidencia": "Banco isolado e oráculo aritmético; contas fixas/faturas não extrapoladas.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D36",
+      "descricao": "R82 — Fatura paga antecipadamente",
+      "esperado": "Compra retroativa na competência correta, saldo adicional de 5.000c",
+      "observado": "Janeiro, saldo adicional de 5.000c; fechamento inclusivo mantido",
+      "evidencia": "Criação e pagamento reais no IndexedDB isolado, datas de fronteira.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D37",
+      "descricao": "R83 — Crédito de estorno aplicado a fatura seguinte",
+      "esperado": "10.000c devido em fevereiro após crédito; sem reaproveitamento",
+      "observado": "Fevereiro: 20.000c → 10.000c → quitado. Março: 3.000c; outro cartão intacto.",
+      "evidencia": "Estorno parcial, integral, repetido; corte, agenda, limite de pagamento e backup validados.",
+      "duracaoMs": 100,
+      "status": "PASS"
+    },
+    {
+      "id": "D38",
+      "descricao": "R84 — Transferência da reserva externa e backup",
+      "esperado": "30.000c em janeiro e 20.000c acumulados em fevereiro, sem receita artificial",
+      "observado": "Jan: 30.000c; Fev: 20.000c; receitas zero",
+      "evidencia": "Transferências, reposição datada, retirada informativa e restauração real em dois bancos isolados.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D39",
+      "descricao": "R92 — Fechamento com data de referência",
+      "esperado": "95.000c no corte; reserva 10.000c; sem antecipações",
+      "observado": "95.000c no corte; 135.000c no fim; reserva 10.000c/25.000c",
+      "evidencia": "Oráculo independente e comparação com saldo acumulado; salário 10%, personal 30%.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D40",
+      "descricao": "R93 — CDB anterior à edição",
+      "esperado": "Patrimônio 123.456c sem caixa ou aporte fictício; backup",
+      "observado": "123.456c patrimônio; caixa, receitas e aportes zero",
+      "evidencia": "Conciliação líquida e restauração reais em IndexedDB isolado.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    },
+    {
+      "id": "D41",
+      "descricao": "R97 — Reinicialização protegida",
+      "esperado": "Revisão obsoleta rejeitada, reset e recuperação",
+      "observado": "Reset obsoleto bloqueado; base zerada; backup recuperado",
+      "evidencia": "Transações reais, revisão concorrente e regras padrão 10%/30%.",
+      "duracaoMs": 101,
+      "status": "PASS"
+    },
+    {
+      "id": "D42",
+      "descricao": "Aparência Premium — preferência de paleta",
+      "esperado": "Cinco paletas válidas persistidas, fallback seguro e armazenamento isolado",
+      "observado": "5 paletas verificadas; valor inválido e armazenamento bloqueado tratados.",
+      "evidencia": "Armazenamento sintético em memória; nenhuma alteração na base financeira.",
+      "duracaoMs": 0,
+      "status": "PASS"
+    }
+  ]
+}

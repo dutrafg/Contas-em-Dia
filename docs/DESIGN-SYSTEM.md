@@ -1,4 +1,4 @@
-# Contas Design System — R01
+# Contas Design System — R100 Premium
 
 Inspirado nos princípios de clareza, hierarquia e conteúdo em primeiro lugar (sem copiar elementos proprietários).
 
@@ -9,7 +9,7 @@ Inspirado nos princípios de clareza, hierarquia e conteúdo em primeiro lugar (
 - **Números tabulares** (`.tabular-money` / `font-variant-numeric: tabular-nums`) em todos os valores monetários e percentuais.
 
 ## Cores semânticas
-- **Azul (`--color-accent`):** ações principais e navegação ativa.
+- **Destaque da paleta (`--color-accent`):** ações principais e navegação ativa.
 - **Verde (`--color-positive`):** receitas e metas cumpridas.
 - **Amarelo (`--color-warning`):** atenção (75%–89%).
 - **Laranja (`--color-caution`):** proximidade de limite (90%–99%).
@@ -24,3 +24,10 @@ Inspirado nos princípios de clareza, hierarquia e conteúdo em primeiro lugar (
 
 ## R22–R23
 Dashboard mantém saldo livre primeiro e limites de mercado/cartão imediatamente abaixo. Indicadores secundários compactos em duas colunas no celular. Navegação inferior de cinco destinos, área segura com env(safe-area-inset-bottom), viewport dinâmica, modais com altura limitada pela viewport. Temas claro e escuro do token original, sem camada paralela. Capturas distintas em 390, 768 e 1366 px e matriz de larguras em relatório. Testes de TalkBack, teclado virtual e instalação física continuam manuais.
+
+## R100 Premium
+
+- Cinco paletas: Petróleo (padrão), Oceano, Floresta, Ameixa e Terracota, nos temas claro e escuro.
+- A preferência de paleta fica em armazenamento local separado das entidades financeiras, sem migração ou alteração de backup.
+- O painel, os atalhos para a central de lançamento e os gráficos usam os mesmos motores existentes.
+- Tokens substituídos na fonte; estilos de componentes mantidos no CSS global. Nenhuma dependência ou fonte remota adicionada.
